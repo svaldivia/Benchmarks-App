@@ -2,7 +2,6 @@ import { ExternalLink } from "@/components/ExternalLink";
 import { QueryBoundary } from "@/components/QueryBoundary";
 import { ThemedText } from "@/components/ThemedText";
 import { Badge, Card, StatTile } from "@/components/ds";
-import { cx } from "@/components/ds/cn";
 import { useUserId } from "@/contexts/AuthContext";
 import { EntryWithId } from "@/data/firebase/entries";
 import { timestampToDate } from "@/data/firebase/helpers";
@@ -11,11 +10,9 @@ import {
   exerciseDetailQuery,
 } from "@/data/firebase/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { Href, router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { ScrollView, View } from "react-native";
-
-const LABEL = "mb-1.5 text-xs font-medium uppercase tracking-caps text-text-3";
 
 function NotFound() {
   return (
@@ -154,7 +151,11 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
             </ThemedText>
           ) : null}
           {exercise.link ? (
-            <ExternalLink href={exercise.link} className="mt-3">
+            <ExternalLink
+              // A user-entered URL, so typed routes can't know it ahead of time.
+              href={exercise.link as Href & string}
+              className="mt-3"
+            >
               <ThemedText type="link">Watch / read guide</ThemedText>
             </ExternalLink>
           ) : null}
@@ -162,7 +163,9 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
 
         {personalBest ? <PersonalBestCard entry={personalBest} /> : null}
 
-        <ThemedText className={cx(LABEL, "mt-2")}>
+        <ThemedText className="
+          mt-2 mb-1.5 text-xs font-medium tracking-caps text-text-3 uppercase
+        ">
           Entries ({entries.length})
         </ThemedText>
         {entries.length > 0 ? (
