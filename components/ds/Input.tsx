@@ -12,8 +12,7 @@ export type InputProps = TextInputProps & {
   required?: boolean;
   icon?: ReactNode;
   suffix?: string;
-  /** Element after the field, e.g. a clear button. Rendered after `suffix`. */
-  trailing?: ReactNode;
+  endComponent?: ReactNode;
   error?: string | null;
   hint?: string | null;
   numeric?: boolean;
@@ -25,7 +24,7 @@ export function Input({
   required = false,
   icon,
   suffix,
-  trailing,
+  endComponent,
   error,
   hint,
   numeric = false,
@@ -81,7 +80,7 @@ export function Input({
         {suffix && (
           <Text className="font-mono-medium text-sm text-text-3">{suffix}</Text>
         )}
-        {trailing}
+        {endComponent}
       </View>
       {error ? (
         <Text className="font-sans text-sm text-danger">{error}</Text>

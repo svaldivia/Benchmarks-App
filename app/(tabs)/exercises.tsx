@@ -53,11 +53,10 @@ function ExerciseListItem({ item }: { item: ExerciseWithId }) {
   );
 }
 
-function ExerciseList({ term }: { term: string }) {
+function ExerciseList({ searchTerm }: { searchTerm: string }) {
   const userId = useUserId();
-  // Filtered by Firestore, not here: see searchExercises.
   const { data: exerciseList } = useSuspenseQuery(
-    exerciseSearchQuery(userId, term)
+    exerciseSearchQuery(userId, searchTerm)
   );
 
   return (
@@ -71,8 +70,8 @@ function ExerciseList({ term }: { term: string }) {
       keyboardDismissMode="on-drag"
       ListEmptyComponent={
         <ThemedText className="mt-10 text-center text-text-3">
-          {term.trim()
-            ? `No exercises match “${term.trim()}”`
+          {searchTerm.trim()
+            ? `No exercises match “${searchTerm.trim()}”`
             : "No exercises yet"}
         </ThemedText>
       }
@@ -202,8 +201,8 @@ export default function ExercisesScreen() {
       </View>
 
       {/* Only the list suspends, so the header and search box stay put. */}
-      <QueryBoundary resetKeys={[search.term]}>
-        <ExerciseList term={search.term} />
+      <QueryBoundary resetKeys={[search.searchTerm]}>
+        <ExerciseList searchTerm={search.searchTerm} />
       </QueryBoundary>
 
       <Modal

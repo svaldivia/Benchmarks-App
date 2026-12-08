@@ -21,8 +21,7 @@ import { Entry, EntryId, Exercise, ExerciseId } from "./types";
 const ENTRIES_COLLECTION = "entries";
 const EXERCISES_COLLECTION = "exercises";
 
-/** Upper bound on search hits, so a one-letter term cannot pull every entry. */
-const SEARCH_LIMIT = 50;
+const MAX_SEARCH_RESULTS = 50;
 
 export type EntryWithId = { id: EntryId } & Entry;
 
@@ -69,7 +68,7 @@ export const searchEntries = async (
       where("userId", "==", userId),
       where("searchKeywords", "array-contains", term),
       orderBy("createdDate", "desc"),
-      limit(SEARCH_LIMIT),
+      limit(MAX_SEARCH_RESULTS),
     );
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map((doc) => ({
@@ -132,13 +131,9 @@ export const getEntryById = async (
 };
 
 export const addEntry = async ({
-  entry,
   exerciseName,
-}: {
-  entry: NewEntry;
-  /** Denormalized into `searchKeywords` so the entry is findable by exercise. */
-  exerciseName: string;
-}): Promise<EntryId> => {
+  ...entry
+}: NewEntry & { exerciseName: string }): Promise<EntryId> => {
   try {
     const docRef = await addDoc(collection(db, ENTRIES_COLLECTION), {
       ...entry,

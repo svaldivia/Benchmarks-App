@@ -30,7 +30,7 @@ export function SearchBar({
       icon={
         <IconSymbol size={18} name="magnifyingglass" color={colors.textMuted} />
       }
-      trailing={
+      endComponent={
         isSearching ? (
           <ActivityIndicator size="small" color={colors.tint} />
         ) : value ? (

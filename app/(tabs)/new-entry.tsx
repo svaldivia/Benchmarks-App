@@ -123,20 +123,16 @@ function NewEntryScreenContent() {
     if (!selectedExercise || !weight || !repMax) return;
 
     createEntry({
-      entry: {
-        exerciseId: selectedExercise,
-        value: parseFloat(weight),
-        unit: "lbs",
-        repMax: parseInt(repMax, 10),
-        createdDate: dateToTimestamp(new Date()),
-        tags: selectedTags,
-        notes,
-        userId,
-      },
-      // Stored in the entry's search keywords so Entries search finds it by
-      // exercise name.
+      exerciseId: selectedExercise,
       exerciseName:
         exerciseOptions.find((ex) => ex.id === selectedExercise)?.name ?? "",
+      value: parseFloat(weight),
+      unit: "lbs",
+      repMax: parseInt(repMax, 10),
+      createdDate: dateToTimestamp(new Date()),
+      tags: selectedTags,
+      notes,
+      userId,
     });
   };
 

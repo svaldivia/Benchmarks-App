@@ -51,10 +51,9 @@ function EntryListItem({
   );
 }
 
-function EntriesList({ term }: { term: string }) {
+function EntriesList({ searchTerm }: { searchTerm: string }) {
   const userId = useUserId();
-  // Filtered by Firestore, not here: see searchEntries.
-  const { data: entries } = useSuspenseQuery(entrySearchQuery(userId, term));
+  const { data: entries } = useSuspenseQuery(entrySearchQuery(userId, searchTerm));
   const { data: exercises } = useSuspenseQuery(exercisesQuery(userId));
 
   return (
@@ -70,7 +69,9 @@ function EntriesList({ term }: { term: string }) {
       keyboardDismissMode="on-drag"
       ListEmptyComponent={
         <ThemedText className="mt-10 text-center text-text-3">
-          {term.trim() ? `No entries match “${term.trim()}”` : "No entries yet"}
+          {searchTerm.trim()
+            ? `No entries match “${searchTerm.trim()}”`
+            : "No entries yet"}
         </ThemedText>
       }
     />
@@ -91,8 +92,8 @@ export default function EntriesScreen() {
           isSearching={search.isSearching}
         />
       </View>
-      <QueryBoundary resetKeys={[search.term]}>
-        <EntriesList term={search.term} />
+      <QueryBoundary resetKeys={[search.searchTerm]}>
+        <EntriesList searchTerm={search.searchTerm} />
       </QueryBoundary>
     </View>
   );
