@@ -60,23 +60,36 @@ const chunk = <T>(items: T[], size: number): T[][] =>
     items.slice(i * size, (i + 1) * size),
   );
 
-const isEntryTag = (term: string): term is EntryTag =>
-  (commonEntryTags as readonly string[]).includes(term);
+const isEntryTag = (searchTerm: string): searchTerm is EntryTag =>
+  (commonEntryTags as readonly string[]).includes(searchTerm);
+
+/** Each query is already newest-first; this keeps that order across all of them. */
+const mergeNewestFirst = (snapshots: QuerySnapshot<DocumentData>[]) => {
+  const entriesById = new Map<EntryId, EntryWithId>();
+  for (const snapshot of snapshots) {
+    for (const doc of snapshot.docs) {
+      entriesById.set(doc.id, { id: doc.id, ...(doc.data() as Entry) });
+    }
+  }
+  return Array.from(entriesById.values()).sort(
+    (a, b) => b.createdDate.toMillis() - a.createdDate.toMillis(),
+  );
+};
 
 /**
  * Firestore cannot join, so this runs in two steps: find the exercises whose
  * keywords match, then fetch this user's entries for those exercise IDs. A
- * term that is exactly an entry tag ("pr", "1rm") also matches on `tags`.
+ * search term that is exactly an entry tag ("pr", "1rm") also matches on `tags`.
  */
 export const searchEntries = async (
   userId: string,
-  rawTerm: string,
+  rawSearchTerm: string,
 ): Promise<EntryWithId[]> => {
-  const term = toSearchTerm(rawTerm);
-  if (!term) return getEntries(userId);
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  if (!searchTerm) return getEntries(userId);
 
   try {
-    const exercises = await searchExercises(userId, term);
+    const exercises = await searchExercises(userId, searchTerm);
     const exerciseIds = exercises.map((exercise) => exercise.id);
 
     const queries = chunk(exerciseIds, MAX_IN_FILTER_VALUES).map((ids) =>
@@ -88,12 +101,12 @@ export const searchEntries = async (
         limit(MAX_SEARCH_RESULTS),
       ),
     );
-    if (isEntryTag(term)) {
+    if (isEntryTag(searchTerm)) {
       queries.push(
         query(
           collection(db, ENTRIES_COLLECTION),
           where("userId", "==", userId),
-          where("tags", "array-contains", term),
+          where("tags", "array-contains", searchTerm),
           orderBy("createdDate", "desc"),
           limit(MAX_SEARCH_RESULTS),
         ),
@@ -101,16 +114,7 @@ export const searchEntries = async (
     }
 
     const snapshots = await Promise.all(queries.map((q) => getDocs(q)));
-    const entriesById = new Map<EntryId, EntryWithId>();
-    for (const snapshot of snapshots) {
-      for (const doc of snapshot.docs) {
-        entriesById.set(doc.id, { id: doc.id, ...(doc.data() as Entry) });
-      }
-    }
-
-    return Array.from(entriesById.values())
-      .sort((a, b) => b.createdDate.toMillis() - a.createdDate.toMillis())
-      .slice(0, MAX_SEARCH_RESULTS);
+    return mergeNewestFirst(snapshots).slice(0, MAX_SEARCH_RESULTS);
   } catch (error) {
     console.error("Error searching entries:", error);
     throw new Error("Failed to search entries");

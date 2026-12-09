@@ -28,8 +28,16 @@ export function normalizeSearchText(text: string): string {
 
 /** The value queried with `array-contains`, or null when there is nothing to search. */
 export function toSearchTerm(input: string): string | null {
-  const term = normalizeSearchText(input).slice(0, MAX_KEYWORD_LENGTH).trim();
-  return term.length > 0 ? term : null;
+  const searchTerm = normalizeSearchText(input)
+    .slice(0, MAX_KEYWORD_LENGTH)
+    .trim();
+  return searchTerm.length > 0 ? searchTerm : null;
+}
+
+/** "back squat to box" -> ["back squat to box", "squat to box", "to box", "box"] */
+function phrasesStartingAtEachWord(phrase: string): string[] {
+  const words = phrase.split(" ");
+  return words.map((_, i) => words.slice(i).join(" "));
 }
 
 function addPrefixes(into: Set<string>, text: string) {
@@ -54,12 +62,8 @@ export function buildSearchKeywords(
     const phrase = normalizeSearchText(source);
     if (!phrase) continue;
 
-    // Prefixes of the phrase starting at each word: i = 0 is the whole
-    // phrase ("back sq" matches "Back Squat"), later ones let a term start
-    // mid-phrase ("squat" and "squat to" match "Back Squat to Box").
-    const words = phrase.split(" ");
-    for (let i = 0; i < words.length; i++) {
-      addPrefixes(keywords, words.slice(i).join(" "));
+    for (const subPhrase of phrasesStartingAtEachWord(phrase)) {
+      addPrefixes(keywords, subPhrase);
     }
   }
 

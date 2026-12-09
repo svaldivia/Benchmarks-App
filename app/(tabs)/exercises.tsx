@@ -9,13 +9,12 @@ import { addExercise, ExerciseWithId } from "@/data/firebase/exercises";
 import { exerciseSearchQuery, queryKeys } from "@/data/firebase/queries";
 import { commonExerciseTags, ExerciseTag } from "@/data/firebase/types";
 import { useAppColors } from "@/hooks/useAppColors";
-import { useServerSearch } from "@/hooks/useServerSearch";
 import {
   useMutation,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useTransition } from "react";
 import {
   Animated,
   Easing,
@@ -83,7 +82,8 @@ export default function ExercisesScreen() {
   const colors = useAppColors();
   const queryClient = useQueryClient();
   const userId = useUserId();
-  const search = useServerSearch();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isSearching, startSearch] = useTransition();
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
@@ -193,16 +193,17 @@ export default function ExercisesScreen() {
           </IconButton>
         </View>
         <SearchBar
-          value={search.text}
-          onChangeText={search.setText}
+          onSearchTermChange={(nextSearchTerm) =>
+            startSearch(() => setSearchTerm(nextSearchTerm))
+          }
           placeholder="Search by name or tag"
-          isSearching={search.isSearching}
+          isSearching={isSearching}
         />
       </View>
 
       {/* Only the list suspends, so the header and search box stay put. */}
-      <QueryBoundary resetKeys={[search.searchTerm]}>
-        <ExerciseList searchTerm={search.searchTerm} />
+      <QueryBoundary resetKeys={[searchTerm]}>
+        <ExerciseList searchTerm={searchTerm} />
       </QueryBoundary>
 
       <Modal

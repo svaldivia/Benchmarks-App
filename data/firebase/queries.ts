@@ -64,10 +64,10 @@ export const queryKeys = {
     ["entries", userId, entryId, "detail"] as const,
   // Also nested under the list keys, so a new entry or exercise invalidates
   // every cached search result along with the full list.
-  entrySearch: (userId: string, term: string) =>
-    ["entries", userId, "search", term] as const,
-  exerciseSearch: (userId: string, term: string) =>
-    ["exercises", userId, "search", term] as const,
+  entrySearch: (userId: string, searchTerm: string) =>
+    ["entries", userId, "search", searchTerm] as const,
+  exerciseSearch: (userId: string, searchTerm: string) =>
+    ["exercises", userId, "search", searchTerm] as const,
 };
 
 export const entriesQuery = (userId: string) =>
@@ -83,20 +83,21 @@ export const exercisesQuery = (userId: string) =>
   });
 
 /**
- * Entries matching `rawTerm`, queried in Firestore. A blank term is the full
- * list and shares its cache entry with entriesQuery, so clearing the search
- * box shows the list instantly. Terms are normalized before keying, so "Squat"
+ * Entries matching `rawSearchTerm`, queried in Firestore. A blank search term
+ * is the full list and shares its cache entry with entriesQuery, so clearing
+ * the search box shows the list instantly. Terms are normalized before keying, so "Squat"
  * and "squat " are one request.
  */
-export const entrySearchQuery = (userId: string, rawTerm: string) => {
-  const term = toSearchTerm(rawTerm);
+export const entrySearchQuery = (userId: string, rawSearchTerm: string) => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
   // Same key and fetcher as entriesQuery, typed with a general key so both
   // branches share one return type.
   return queryOptions<EntryWithId[], Error, EntryWithId[], QueryKey>(
-    term
+    searchTerm
       ? {
-          queryKey: queryKeys.entrySearch(userId, term),
-          queryFn: () => withTimeout("Search", searchEntries(userId, term)),
+          queryKey: queryKeys.entrySearch(userId, searchTerm),
+          queryFn: () =>
+            withTimeout("Search", searchEntries(userId, searchTerm)),
         }
       : {
           queryKey: queryKeys.entries(userId),
@@ -105,14 +106,15 @@ export const entrySearchQuery = (userId: string, rawTerm: string) => {
   );
 };
 
-/** Exercises matching `rawTerm`, queried in Firestore. See entrySearchQuery. */
-export const exerciseSearchQuery = (userId: string, rawTerm: string) => {
-  const term = toSearchTerm(rawTerm);
+/** Exercises matching `rawSearchTerm`. See entrySearchQuery. */
+export const exerciseSearchQuery = (userId: string, rawSearchTerm: string) => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
   return queryOptions<ExerciseWithId[], Error, ExerciseWithId[], QueryKey>(
-    term
+    searchTerm
       ? {
-          queryKey: queryKeys.exerciseSearch(userId, term),
-          queryFn: () => withTimeout("Search", searchExercises(userId, term)),
+          queryKey: queryKeys.exerciseSearch(userId, searchTerm),
+          queryFn: () =>
+            withTimeout("Search", searchExercises(userId, searchTerm)),
         }
       : {
           queryKey: queryKeys.exercises(userId),

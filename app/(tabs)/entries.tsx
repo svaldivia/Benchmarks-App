@@ -7,10 +7,9 @@ import { EntryWithId } from "@/data/firebase/entries";
 import { ExerciseWithId } from "@/data/firebase/exercises";
 import { timestampToDate } from "@/data/firebase/helpers";
 import { entrySearchQuery, exercisesQuery } from "@/data/firebase/queries";
-import { useServerSearch } from "@/hooks/useServerSearch";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState, useTransition } from "react";
 import { FlatList, View } from "react-native";
 
 function EntryListItem({
@@ -79,21 +78,23 @@ function EntriesList({ searchTerm }: { searchTerm: string }) {
 }
 
 export default function EntriesScreen() {
-  const search = useServerSearch();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isSearching, startSearch] = useTransition();
 
   return (
     <View className="flex-1 bg-bg pt-15">
       <View className="gap-4 px-5 pb-4">
         <ThemedText type="title">Entries</ThemedText>
         <SearchBar
-          value={search.text}
-          onChangeText={search.setText}
-          placeholder="Search by exercise, tag or note"
-          isSearching={search.isSearching}
+          onSearchTermChange={(nextSearchTerm) =>
+            startSearch(() => setSearchTerm(nextSearchTerm))
+          }
+          placeholder="Search by exercise or tag"
+          isSearching={isSearching}
         />
       </View>
-      <QueryBoundary resetKeys={[search.searchTerm]}>
-        <EntriesList searchTerm={search.searchTerm} />
+      <QueryBoundary resetKeys={[searchTerm]}>
+        <EntriesList searchTerm={searchTerm} />
       </QueryBoundary>
     </View>
   );

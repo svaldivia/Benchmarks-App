@@ -18,9 +18,6 @@ const EXERCISES_COLLECTION = 'exercises';
 
 export type ExerciseWithId = { id: ExerciseId } & Exercise;
 
-/** What a caller supplies; `searchKeywords` is derived on write. */
-export type NewExercise = Omit<Exercise, 'searchKeywords'>;
-
 export const getExercises = async (
   userId: string
 ): Promise<ExerciseWithId[]> => {
@@ -52,16 +49,16 @@ export const getExercises = async (
  */
 export const searchExercises = async (
   userId: string,
-  rawTerm: string
+  rawSearchTerm: string
 ): Promise<ExerciseWithId[]> => {
-  const term = toSearchTerm(rawTerm);
-  if (!term) return getExercises(userId);
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  if (!searchTerm) return getExercises(userId);
 
   try {
     const q = query(
       collection(db, EXERCISES_COLLECTION),
       where('ownerId', 'in', [GLOBAL_OWNER, userId]),
-      where('searchKeywords', 'array-contains', term)
+      where('searchKeywords', 'array-contains', searchTerm)
     );
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map((doc) => ({
@@ -98,7 +95,7 @@ export const getExerciseById = async (
 };
 
 export const addExercise = async (
-  exercise: NewExercise
+  exercise: Exercise
 ): Promise<ExerciseId> => {
   try {
     const docRef = await addDoc(collection(db, EXERCISES_COLLECTION), {
@@ -114,7 +111,7 @@ export const addExercise = async (
 
 export const updateExercise = async (
   exerciseId: ExerciseId,
-  exercise: Partial<NewExercise>
+  exercise: Partial<Exercise>
 ): Promise<void> => {
   try {
     const docRef = doc(db, EXERCISES_COLLECTION, exerciseId);
