@@ -1,7 +1,7 @@
-// Writes `searchKeywords` onto every existing exercise and entry, so documents
-// created before search existed show up in it. Safe to re-run: keywords are
-// recomputed from the current fields each time (re-run after renaming an
-// exercise, since entries carry a copy of its name).
+// Writes `searchKeywords` onto every existing exercise, so exercises created
+// before search existed show up in it (and their entries with them). Safe to
+// re-run: keywords are recomputed from the current name and tags each time.
+// Only needed once; new and updated exercises get keywords on write.
 //
 // Uses the Admin SDK because the built-in catalog (ownerId "global") is not
 // writable from the client by design (see firestore.rules).
@@ -14,10 +14,7 @@
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 
-import {
-  entrySearchKeywords,
-  exerciseSearchKeywords,
-} from "../data/firebase/searchKeywords.ts";
+import { exerciseSearchKeywords } from "../data/firebase/searchKeywords.ts";
 
 const PROJECT_ID = "fit-benchmark-app";
 const BATCH_SIZE = 400; // Firestore caps a batch at 500 writes.
@@ -41,11 +38,9 @@ async function writeAll(updates) {
 }
 
 const exercisesSnap = await db.collection("exercises").get();
-const exerciseNames = new Map();
 const exerciseUpdates = [];
 for (const doc of exercisesSnap.docs) {
   const data = doc.data();
-  exerciseNames.set(doc.id, data.name ?? "");
   const searchKeywords = exerciseSearchKeywords({
     name: data.name ?? "",
     tags: data.tags ?? [],
@@ -59,19 +54,4 @@ console.log(
   `exercises: ${exerciseUpdates.length}/${exercisesSnap.size} updated`
 );
 
-const entriesSnap = await db.collection("entries").get();
-const entryUpdates = [];
-for (const doc of entriesSnap.docs) {
-  const data = doc.data();
-  const searchKeywords = entrySearchKeywords({
-    exerciseName: exerciseNames.get(data.exerciseId) ?? "",
-    tags: data.tags ?? [],
-    notes: data.notes ?? "",
-  });
-  if (!sameKeywords(data.searchKeywords, searchKeywords)) {
-    entryUpdates.push({ ref: doc.ref, searchKeywords });
-  }
-}
-await writeAll(entryUpdates);
-console.log(`entries: ${entryUpdates.length}/${entriesSnap.size} updated`);
 if (dryRun) console.log("(dry run: nothing written)");

@@ -15,18 +15,23 @@ import {
   where,
 } from "firebase/firestore";
 import { isPermissionDenied } from "./helpers";
-import { entrySearchKeywords, toSearchTerm } from "./searchKeywords";
-import { Entry, EntryId, Exercise, ExerciseId } from "./types";
+import { searchExercises } from "./exercises";
+import { toSearchTerm } from "./searchKeywords";
+import {
+  commonEntryTags,
+  Entry,
+  EntryId,
+  EntryTag,
+  ExerciseId,
+} from "./types";
 
 const ENTRIES_COLLECTION = "entries";
-const EXERCISES_COLLECTION = "exercises";
 
 const MAX_SEARCH_RESULTS = 50;
+/** Firestore's cap on the number of values in an `in` filter. */
+const MAX_IN_FILTER_VALUES = 30;
 
 export type EntryWithId = { id: EntryId } & Entry;
-
-/** What a caller supplies; `searchKeywords` is derived on write. */
-export type NewEntry = Omit<Entry, "searchKeywords">;
 
 export const getEntries = async (userId: string): Promise<EntryWithId[]> => {
   try {
@@ -50,10 +55,18 @@ export const getEntries = async (userId: string): Promise<EntryWithId[]> => {
   }
 };
 
+const chunk = <T>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size),
+  );
+
+const isEntryTag = (term: string): term is EntryTag =>
+  (commonEntryTags as readonly string[]).includes(term);
+
 /**
- * Server-side search: matches `searchKeywords` (exercise name, tags and notes
- * prefixes) in Firestore rather than filtering a downloaded list. Needs the
- * userId/searchKeywords/createdDate index in firestore.indexes.json.
+ * Firestore cannot join, so this runs in two steps: find the exercises whose
+ * keywords match, then fetch this user's entries for those exercise IDs. A
+ * term that is exactly an entry tag ("pr", "1rm") also matches on `tags`.
  */
 export const searchEntries = async (
   userId: string,
@@ -63,18 +76,41 @@ export const searchEntries = async (
   if (!term) return getEntries(userId);
 
   try {
-    const q = query(
-      collection(db, ENTRIES_COLLECTION),
-      where("userId", "==", userId),
-      where("searchKeywords", "array-contains", term),
-      orderBy("createdDate", "desc"),
-      limit(MAX_SEARCH_RESULTS),
+    const exercises = await searchExercises(userId, term);
+    const exerciseIds = exercises.map((exercise) => exercise.id);
+
+    const queries = chunk(exerciseIds, MAX_IN_FILTER_VALUES).map((ids) =>
+      query(
+        collection(db, ENTRIES_COLLECTION),
+        where("userId", "==", userId),
+        where("exerciseId", "in", ids),
+        orderBy("createdDate", "desc"),
+        limit(MAX_SEARCH_RESULTS),
+      ),
     );
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...(doc.data() as Entry),
-    }));
+    if (isEntryTag(term)) {
+      queries.push(
+        query(
+          collection(db, ENTRIES_COLLECTION),
+          where("userId", "==", userId),
+          where("tags", "array-contains", term),
+          orderBy("createdDate", "desc"),
+          limit(MAX_SEARCH_RESULTS),
+        ),
+      );
+    }
+
+    const snapshots = await Promise.all(queries.map((q) => getDocs(q)));
+    const entriesById = new Map<EntryId, EntryWithId>();
+    for (const snapshot of snapshots) {
+      for (const doc of snapshot.docs) {
+        entriesById.set(doc.id, { id: doc.id, ...(doc.data() as Entry) });
+      }
+    }
+
+    return Array.from(entriesById.values())
+      .sort((a, b) => b.createdDate.toMillis() - a.createdDate.toMillis())
+      .slice(0, MAX_SEARCH_RESULTS);
   } catch (error) {
     console.error("Error searching entries:", error);
     throw new Error("Failed to search entries");
@@ -130,15 +166,9 @@ export const getEntryById = async (
   }
 };
 
-export const addEntry = async ({
-  exerciseName,
-  ...entry
-}: NewEntry & { exerciseName: string }): Promise<EntryId> => {
+export const addEntry = async (entry: Entry): Promise<EntryId> => {
   try {
-    const docRef = await addDoc(collection(db, ENTRIES_COLLECTION), {
-      ...entry,
-      searchKeywords: entrySearchKeywords({ ...entry, exerciseName }),
-    });
+    const docRef = await addDoc(collection(db, ENTRIES_COLLECTION), entry);
     return docRef.id;
   } catch (error) {
     console.error("Error adding entry:", error);
@@ -148,33 +178,11 @@ export const addEntry = async ({
 
 export const updateEntry = async (
   entryId: EntryId,
-  entry: Partial<NewEntry>,
+  entry: Partial<Entry>,
 ): Promise<void> => {
   try {
     const docRef = doc(db, ENTRIES_COLLECTION, entryId);
-    const touchesSearch =
-      "exerciseId" in entry || "tags" in entry || "notes" in entry;
-
-    if (!touchesSearch) {
-      await updateDoc(docRef, entry);
-      return;
-    }
-
-    // Keywords cover several fields, so rebuild them from the merged result.
-    const current = (await getDoc(docRef)).data() as Entry;
-    const merged = { ...current, ...entry };
-    const exerciseSnap = await getDoc(
-      doc(db, EXERCISES_COLLECTION, merged.exerciseId),
-    );
-    const exerciseName = (exerciseSnap.data() as Exercise | undefined)?.name;
-    await updateDoc(docRef, {
-      ...entry,
-      searchKeywords: entrySearchKeywords({
-        exerciseName: exerciseName ?? "",
-        tags: merged.tags ?? [],
-        notes: merged.notes ?? "",
-      }),
-    });
+    await updateDoc(docRef, entry);
   } catch (error) {
     console.error("Error updating entry:", error);
     throw new Error(`Failed to update entry with ID: ${entryId}`);

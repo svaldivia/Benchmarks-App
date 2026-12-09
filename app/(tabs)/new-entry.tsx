@@ -124,8 +124,6 @@ function NewEntryScreenContent() {
 
     createEntry({
       exerciseId: selectedExercise,
-      exerciseName:
-        exerciseOptions.find((ex) => ex.id === selectedExercise)?.name ?? "",
       value: parseFloat(weight),
       unit: "lbs",
       repMax: parseInt(repMax, 10),

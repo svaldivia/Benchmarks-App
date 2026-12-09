@@ -36,7 +36,7 @@ export type Exercise = {
   /**
    * Lowercased word prefixes of `name` and `tags`, queried with
    * `array-contains` by searchExercises. Written by addExercise/updateExercise;
-   * older documents get it from scripts/backfill-search-keywords.ts.
+   * older documents get it from scripts/backfill-search-keywords.mjs.
    */
   searchKeywords?: string[];
 };
@@ -53,12 +53,6 @@ export type Entry = {
   notes: string;
   /** Owning user's uid. Entries are never shared. */
   userId: string;
-  /**
-   * Lowercased word prefixes of the exercise name, `tags` and `notes`, queried
-   * with `array-contains` by searchEntries. The exercise name is denormalized
-   * here because Firestore cannot join; see entrySearchKeywords.
-   */
-  searchKeywords?: string[];
 };
 
 export type EntryId = string;

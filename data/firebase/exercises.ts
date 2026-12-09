@@ -124,8 +124,7 @@ export const updateExercise = async (
       return;
     }
 
-    // Rebuild keywords from the merged result. Entries keep the old name in
-    // their own keywords until scripts/backfill-search-keywords.ts is re-run.
+    // Keywords cover name and tags together, so rebuild from the merged result.
     const current = (await getDoc(docRef)).data() as Exercise;
     const merged = { ...current, ...exercise };
     await updateDoc(docRef, {

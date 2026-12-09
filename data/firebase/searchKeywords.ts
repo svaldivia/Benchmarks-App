@@ -1,11 +1,12 @@
 /**
  * Firestore has no full-text search, so search is done against a precomputed
- * `searchKeywords` array stored on each document and matched server-side with
+ * `searchKeywords` array stored on each exercise and matched server-side with
  * `array-contains`. The array holds every prefix of every word (and of the
  * whole phrase), lowercased and accent-stripped, so typing "squ", "back sq" or
- * "squat" all hit a "Back Squat" document without reading anything else.
+ * "squat" all hit a "Back Squat" exercise without reading anything else.
+ * Entries are searched through the matching exercises (see searchEntries).
  *
- * This file has no imports on purpose: scripts/backfill-search-keywords.ts
+ * This file has no imports on purpose: scripts/backfill-search-keywords.mjs
  * runs it directly under Node, outside the Metro bundle.
  */
 
@@ -18,7 +19,7 @@ const MAX_KEYWORDS = 300;
 export function normalizeSearchText(text: string): string {
   return text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
@@ -70,16 +71,4 @@ export function exerciseSearchKeywords(exercise: {
   tags: readonly string[];
 }): string[] {
   return buildSearchKeywords(exercise.name, ...exercise.tags);
-}
-
-/**
- * Entries have no name of their own, so the exercise name is denormalized in.
- * Notes go last: they are the least specific and the first dropped at the cap.
- */
-export function entrySearchKeywords(entry: {
-  exerciseName: string;
-  tags: readonly string[];
-  notes: string;
-}): string[] {
-  return buildSearchKeywords(entry.exerciseName, ...entry.tags, entry.notes);
 }

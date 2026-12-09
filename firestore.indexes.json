@@ -10,7 +10,7 @@
       ]
     },
     {
-      "comment": "getEntriesForExercise: where(userId) + where(exerciseId) + orderBy(createdDate desc)",
+      "comment": "getEntriesForExercise, searchEntries: where(userId) + where(exerciseId ==/in) + orderBy(createdDate desc)",
       "collectionGroup": "entries",
       "queryScope": "COLLECTION",
       "fields": [
@@ -20,12 +20,12 @@
       ]
     },
     {
-      "comment": "searchEntries: where(userId) + array-contains(searchKeywords) + orderBy(createdDate desc)",
+      "comment": "searchEntries (tag match): where(userId) + array-contains(tags) + orderBy(createdDate desc)",
       "collectionGroup": "entries",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "searchKeywords", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "tags", "arrayConfig": "CONTAINS" },
         { "fieldPath": "createdDate", "order": "DESCENDING" }
       ]
     },
