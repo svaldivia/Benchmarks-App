@@ -1,13 +1,15 @@
 import { QueryBoundary } from "@/components/QueryBoundary";
+import { SearchBar } from "@/components/SearchBar";
+import { useUserId } from "@/contexts/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
 import { Badge, Card } from "@/components/ds";
 import { EntryWithId } from "@/data/firebase/entries";
 import { ExerciseWithId } from "@/data/firebase/exercises";
 import { timestampToDate } from "@/data/firebase/helpers";
-import { entriesQuery, exercisesQuery } from "@/data/firebase/queries";
+import { entrySearchQuery, exercisesQuery } from "@/data/firebase/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState, useTransition } from "react";
 import { FlatList, View } from "react-native";
 
 function EntryListItem({
@@ -48,9 +50,10 @@ function EntryListItem({
   );
 }
 
-function EntriesList() {
-  const { data: entries } = useSuspenseQuery(entriesQuery());
-  const { data: exercises } = useSuspenseQuery(exercisesQuery());
+function EntriesList({ searchTerm }: { searchTerm: string }) {
+  const userId = useUserId();
+  const { data: entries } = useSuspenseQuery(entrySearchQuery(userId, searchTerm));
+  const { data: exercises } = useSuspenseQuery(exercisesQuery(userId));
 
   return (
     <FlatList
@@ -61,18 +64,37 @@ function EntriesList() {
       )}
       contentContainerClassName="px-5 pb-5"
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      ListEmptyComponent={
+        <ThemedText className="mt-10 text-center text-text-3">
+          {searchTerm.trim()
+            ? `No entries match “${searchTerm.trim()}”`
+            : "No entries yet"}
+        </ThemedText>
+      }
     />
   );
 }
 
 export default function EntriesScreen() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isSearching, startSearch] = useTransition();
+
   return (
     <View className="flex-1 bg-bg pt-15">
-      <View className="px-5 pb-4">
+      <View className="gap-4 px-5 pb-4">
         <ThemedText type="title">Entries</ThemedText>
+        <SearchBar
+          onSearchTermChange={(nextSearchTerm) =>
+            startSearch(() => setSearchTerm(nextSearchTerm))
+          }
+          placeholder="Search by exercise or tag"
+          isSearching={isSearching}
+        />
       </View>
-      <QueryBoundary>
-        <EntriesList />
+      <QueryBoundary resetKeys={[searchTerm]}>
+        <EntriesList searchTerm={searchTerm} />
       </QueryBoundary>
     </View>
   );

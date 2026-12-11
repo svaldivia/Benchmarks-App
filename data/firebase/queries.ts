@@ -1,7 +1,24 @@
-import { queryOptions } from "@tanstack/react-query";
+import {
+  queryOptions,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 
-import { getEntries } from "./entries";
-import { getExercises } from "./exercises";
+import {
+  EntryWithId,
+  getEntries,
+  getEntriesForExercise,
+  getEntryById,
+  searchEntries,
+} from "./entries";
+import {
+  ExerciseWithId,
+  getExerciseById,
+  getExercises,
+  searchExercises,
+} from "./exercises";
+import { toSearchTerm } from "./searchKeywords";
+import { Entry, EntryId, Exercise, ExerciseId } from "./types";
 
 /**
  * Firestore reads resolve through a long-lived stream. When that stream stalls
@@ -37,19 +54,176 @@ function withTimeout<T>(label: string, promise: Promise<T>): Promise<T> {
  * not be the value the observer uses.
  */
 export const QUERY_STALE_TIME = 5 * 60_000;
+
+/**
+ * Every key is scoped by uid. Two users on one device must never share a cache
+ * entry, and `queryClient.clear()` on sign-out (see app/settings.tsx) is a
+ * belt-and-braces second line rather than the only defence.
+ */
 export const queryKeys = {
-  entries: ["entries"] as const,
-  exercises: ["exercises"] as const,
+  entries: (userId: string) => ["entries", userId] as const,
+  exercises: (userId: string) => ["exercises", userId] as const,
+  // Nested under the user's entries key so invalidating the list also
+  // refreshes any open detail view.
+  entryDetail: (userId: string, entryId: EntryId) =>
+    ["entries", userId, entryId, "detail"] as const,
+  // Also nested under the list keys, so a new entry or exercise invalidates
+  // every cached search result along with the full list.
+  entrySearch: (userId: string, searchTerm: string) =>
+    ["entries", userId, "search", searchTerm] as const,
+  exerciseSearch: (userId: string, searchTerm: string) =>
+    ["exercises", userId, "search", searchTerm] as const,
+  // Also under the user's entries key, so logging a new entry refreshes it.
+  entriesForExercise: (userId: string, exerciseId: ExerciseId) =>
+    ["entries", userId, "exercise", exerciseId] as const,
+  // Under the exercises key, so adding an exercise refreshes an open detail.
+  exerciseDetail: (userId: string, exerciseId: ExerciseId) =>
+    ["exercises", userId, exerciseId, "detail"] as const,
 };
 
-export const entriesQuery = () =>
+export const entriesQuery = (userId: string) =>
   queryOptions({
-    queryKey: queryKeys.entries,
-    queryFn: () => withTimeout("Entries", getEntries()),
+    queryKey: queryKeys.entries(userId),
+    queryFn: () => withTimeout("Entries", getEntries(userId)),
   });
 
-export const exercisesQuery = () =>
+export const exercisesQuery = (userId: string) =>
   queryOptions({
-    queryKey: queryKeys.exercises,
-    queryFn: () => withTimeout("Exercises", getExercises()),
+    queryKey: queryKeys.exercises(userId),
+    queryFn: () => withTimeout("Exercises", getExercises(userId)),
+  });
+
+/**
+ * Entries matching `rawSearchTerm`, queried in Firestore. A blank search term
+ * is the full list and shares its cache entry with entriesQuery, so clearing
+ * the search box shows the list instantly. Terms are normalized before keying, so "Squat"
+ * and "squat " are one request.
+ */
+export const entrySearchQuery = (userId: string, rawSearchTerm: string) => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  // Same key and fetcher as entriesQuery, typed with a general key so both
+  // branches share one return type.
+  return queryOptions<EntryWithId[], Error, EntryWithId[], QueryKey>(
+    searchTerm
+      ? {
+          queryKey: queryKeys.entrySearch(userId, searchTerm),
+          queryFn: () =>
+            withTimeout("Search", searchEntries(userId, searchTerm)),
+        }
+      : {
+          queryKey: queryKeys.entries(userId),
+          queryFn: () => withTimeout("Entries", getEntries(userId)),
+        },
+  );
+};
+
+/** Exercises matching `rawSearchTerm`. See entrySearchQuery. */
+export const exerciseSearchQuery = (userId: string, rawSearchTerm: string) => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  return queryOptions<ExerciseWithId[], Error, ExerciseWithId[], QueryKey>(
+    searchTerm
+      ? {
+          queryKey: queryKeys.exerciseSearch(userId, searchTerm),
+          queryFn: () =>
+            withTimeout("Search", searchExercises(userId, searchTerm)),
+        }
+      : {
+          queryKey: queryKeys.exercises(userId),
+          queryFn: () => withTimeout("Exercises", getExercises(userId)),
+        },
+  );
+};
+
+export type EntryDetail = (Entry & { exercise: Exercise }) | null;
+
+async function fetchEntryDetail(
+  entryId: EntryId,
+  userId: string,
+): Promise<EntryDetail> {
+  const entry = await getEntryById(entryId, userId);
+  if (!entry) return null;
+  const exercise = await getExerciseById(entry.exerciseId, userId);
+  return exercise ? { ...entry, exercise } : null;
+}
+
+/**
+ * The entry and its exercise as already cached by whichever list the user
+ * tapped through: Home, the Entries tab, a search result or an exercise's
+ * entries. Undefined when neither is cached, as on a deep link.
+ */
+function findCachedEntryDetail(
+  queryClient: QueryClient,
+  userId: string,
+  entryId: EntryId,
+): { detail: EntryDetail; updatedAt: number } | undefined {
+  // The prefix also matches detail queries, whose data is not a list.
+  const entryLists = queryClient.getQueriesData<unknown>({
+    queryKey: ["entries", userId],
+  });
+  for (const [entryKey, entries] of entryLists) {
+    if (!Array.isArray(entries)) continue;
+    const entry = (entries as EntryWithId[]).find((e) => e.id === entryId);
+    if (!entry) continue;
+
+    const exerciseCaches = queryClient.getQueriesData<unknown>({
+      queryKey: ["exercises", userId],
+    });
+    for (const [exerciseKey, data] of exerciseCaches) {
+      const exercise = Array.isArray(data)
+        ? (data as ExerciseWithId[]).find((ex) => ex.id === entry.exerciseId)
+        : exerciseKey[2] === entry.exerciseId && exerciseKey[3] === "detail"
+          ? (data as Exercise | null)
+          : undefined;
+      if (!exercise) continue;
+
+      // Age the copy by its older source, so a stale list still triggers a
+      // background refresh of the detail.
+      const updatedAt = Math.min(
+        queryClient.getQueryState(entryKey)?.dataUpdatedAt ?? 0,
+        queryClient.getQueryState(exerciseKey)?.dataUpdatedAt ?? 0,
+      );
+      return { detail: { ...entry, exercise }, updatedAt };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * One entry with its exercise. Every list that links here has already loaded
+ * the entry, so the query starts from that cached copy and the screen renders
+ * without a request; Firestore is only read when nothing is cached, as on a
+ * deep link. Opening an entry never loads the full entries or exercises list.
+ */
+export const entryDetailQuery = (
+  queryClient: QueryClient,
+  userId: string,
+  entryId: EntryId,
+) => {
+  let cached: ReturnType<typeof findCachedEntryDetail> | null = null;
+  const lookup = () =>
+    (cached ??= findCachedEntryDetail(queryClient, userId, entryId));
+
+  return queryOptions({
+    queryKey: queryKeys.entryDetail(userId, entryId),
+    queryFn: () => withTimeout("Entry", fetchEntryDetail(entryId, userId)),
+    initialData: () => lookup()?.detail,
+    initialDataUpdatedAt: () => lookup()?.updatedAt,
+  });
+};
+
+export const exerciseDetailQuery = (userId: string, exerciseId: ExerciseId) =>
+  queryOptions({
+    queryKey: queryKeys.exerciseDetail(userId, exerciseId),
+    queryFn: () =>
+      withTimeout("Exercise", getExerciseById(exerciseId, userId)),
+  });
+
+export const entriesForExerciseQuery = (
+  userId: string,
+  exerciseId: ExerciseId,
+) =>
+  queryOptions({
+    queryKey: queryKeys.entriesForExercise(userId, exerciseId),
+    queryFn: () =>
+      withTimeout("Entries", getEntriesForExercise(exerciseId, userId)),
   });
