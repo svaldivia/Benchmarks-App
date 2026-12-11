@@ -33,6 +33,12 @@ export type Exercise = {
   description: string;
   /** `GLOBAL_OWNER` for built-ins, otherwise the creating user's uid. */
   ownerId: string;
+  /**
+   * Lowercased word prefixes of `name` and `tags`, queried with
+   * `array-contains` by searchExercises. Written by addExercise/updateExercise;
+   * older documents get it from scripts/backfill-search-keywords.mjs.
+   */
+  searchKeywords?: string[];
 };
 
 export type ExerciseId = string;

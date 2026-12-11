@@ -1,7 +1,19 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryKey } from "@tanstack/react-query";
 
-import { getEntries, getEntriesForExercise, getEntryById } from "./entries";
-import { getExerciseById, getExercises } from "./exercises";
+import {
+  EntryWithId,
+  getEntries,
+  getEntriesForExercise,
+  getEntryById,
+  searchEntries,
+} from "./entries";
+import {
+  ExerciseWithId,
+  getExerciseById,
+  getExercises,
+  searchExercises,
+} from "./exercises";
+import { toSearchTerm } from "./searchKeywords";
 import { Entry, EntryId, Exercise, ExerciseId } from "./types";
 
 /**
@@ -51,6 +63,12 @@ export const queryKeys = {
   // refreshes any open detail view.
   entryDetail: (userId: string, entryId: EntryId) =>
     ["entries", userId, entryId, "detail"] as const,
+  // Also nested under the list keys, so a new entry or exercise invalidates
+  // every cached search result along with the full list.
+  entrySearch: (userId: string, searchTerm: string) =>
+    ["entries", userId, "search", searchTerm] as const,
+  exerciseSearch: (userId: string, searchTerm: string) =>
+    ["exercises", userId, "search", searchTerm] as const,
   // Also under the user's entries key, so logging a new entry refreshes it.
   entriesForExercise: (userId: string, exerciseId: ExerciseId) =>
     ["entries", userId, "exercise", exerciseId] as const,
@@ -70,6 +88,47 @@ export const exercisesQuery = (userId: string) =>
     queryKey: queryKeys.exercises(userId),
     queryFn: () => withTimeout("Exercises", getExercises(userId)),
   });
+
+/**
+ * Entries matching `rawSearchTerm`, queried in Firestore. A blank search term
+ * is the full list and shares its cache entry with entriesQuery, so clearing
+ * the search box shows the list instantly. Terms are normalized before keying, so "Squat"
+ * and "squat " are one request.
+ */
+export const entrySearchQuery = (userId: string, rawSearchTerm: string) => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  // Same key and fetcher as entriesQuery, typed with a general key so both
+  // branches share one return type.
+  return queryOptions<EntryWithId[], Error, EntryWithId[], QueryKey>(
+    searchTerm
+      ? {
+          queryKey: queryKeys.entrySearch(userId, searchTerm),
+          queryFn: () =>
+            withTimeout("Search", searchEntries(userId, searchTerm)),
+        }
+      : {
+          queryKey: queryKeys.entries(userId),
+          queryFn: () => withTimeout("Entries", getEntries(userId)),
+        },
+  );
+};
+
+/** Exercises matching `rawSearchTerm`. See entrySearchQuery. */
+export const exerciseSearchQuery = (userId: string, rawSearchTerm: string) => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  return queryOptions<ExerciseWithId[], Error, ExerciseWithId[], QueryKey>(
+    searchTerm
+      ? {
+          queryKey: queryKeys.exerciseSearch(userId, searchTerm),
+          queryFn: () =>
+            withTimeout("Search", searchExercises(userId, searchTerm)),
+        }
+      : {
+          queryKey: queryKeys.exercises(userId),
+          queryFn: () => withTimeout("Exercises", getExercises(userId)),
+        },
+  );
+};
 
 export type EntryDetail = (Entry & { exercise: Exercise }) | null;
 

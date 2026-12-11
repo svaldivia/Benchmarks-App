@@ -11,6 +11,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { isPermissionDenied } from './helpers';
+import { exerciseSearchKeywords, toSearchTerm } from './searchKeywords';
 import { Exercise, ExerciseId, GLOBAL_OWNER } from './types';
 
 const EXERCISES_COLLECTION = 'exercises';
@@ -41,6 +42,35 @@ export const getExercises = async (
   }
 };
 
+/**
+ * Server-side search over name and tag prefixes (`searchKeywords`), scoped to
+ * the same owners as getExercises. Needs the ownerId/searchKeywords index in
+ * firestore.indexes.json.
+ */
+export const searchExercises = async (
+  userId: string,
+  rawSearchTerm: string
+): Promise<ExerciseWithId[]> => {
+  const searchTerm = toSearchTerm(rawSearchTerm);
+  if (!searchTerm) return getExercises(userId);
+
+  try {
+    const q = query(
+      collection(db, EXERCISES_COLLECTION),
+      where('ownerId', 'in', [GLOBAL_OWNER, userId]),
+      where('searchKeywords', 'array-contains', searchTerm)
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...(doc.data() as Exercise),
+    }));
+  } catch (error) {
+    console.error('Error searching exercises:', error);
+    throw new Error('Failed to search exercises');
+  }
+};
+
 export const getExerciseById = async (
   exerciseId: ExerciseId,
   userId: string
@@ -64,9 +94,14 @@ export const getExerciseById = async (
   }
 };
 
-export const addExercise = async (exercise: Exercise): Promise<ExerciseId> => {
+export const addExercise = async (
+  exercise: Exercise
+): Promise<ExerciseId> => {
   try {
-    const docRef = await addDoc(collection(db, EXERCISES_COLLECTION), exercise);
+    const docRef = await addDoc(collection(db, EXERCISES_COLLECTION), {
+      ...exercise,
+      searchKeywords: exerciseSearchKeywords(exercise),
+    });
     return docRef.id;
   } catch (error) {
     console.error('Error adding exercise:', error);
@@ -80,7 +115,19 @@ export const updateExercise = async (
 ): Promise<void> => {
   try {
     const docRef = doc(db, EXERCISES_COLLECTION, exerciseId);
-    await updateDoc(docRef, exercise);
+
+    if (!('name' in exercise) && !('tags' in exercise)) {
+      await updateDoc(docRef, exercise);
+      return;
+    }
+
+    // Keywords cover name and tags together, so rebuild from the merged result.
+    const current = (await getDoc(docRef)).data() as Exercise;
+    const merged = { ...current, ...exercise };
+    await updateDoc(docRef, {
+      ...exercise,
+      searchKeywords: exerciseSearchKeywords(merged),
+    });
   } catch (error) {
     console.error('Error updating exercise:', error);
     throw new Error(`Failed to update exercise with ID: ${exerciseId}`);
