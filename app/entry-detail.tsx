@@ -4,7 +4,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Badge, Card, StatTile } from "@/components/ds";
 import { timestampToDate } from "@/data/firebase/helpers";
 import { entryDetailQuery } from "@/data/firebase/queries";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import React from "react";
 import { ScrollView, View } from "react-native";
@@ -13,7 +13,10 @@ const LABEL = "mb-1.5 text-xs font-medium uppercase tracking-caps text-text-3";
 
 function EntryDetail({ entryId }: { entryId: string }) {
   const userId = useUserId();
-  const { data: entry } = useSuspenseQuery(entryDetailQuery(userId, entryId));
+  const queryClient = useQueryClient();
+  const { data: entry } = useSuspenseQuery(
+    entryDetailQuery(queryClient, userId, entryId),
+  );
 
   if (!entry) {
     return (
