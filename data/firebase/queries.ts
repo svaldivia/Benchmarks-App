@@ -1,4 +1,8 @@
-import { queryOptions, type QueryKey } from "@tanstack/react-query";
+import {
+  queryOptions,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 
 import {
   EntryWithId,
@@ -49,7 +53,7 @@ function withTimeout<T>(label: string, promise: Promise<T>): Promise<T> {
  * 1s minimum (`ensureSuspenseTimers`), so a smaller value here would silently
  * not be the value the observer uses.
  */
-export const QUERY_STALE_TIME = 30_000;
+export const QUERY_STALE_TIME = 5 * 60_000;
 
 /**
  * Every key is scoped by uid. Two users on one device must never share a cache
@@ -142,11 +146,70 @@ async function fetchEntryDetail(
   return exercise ? { ...entry, exercise } : null;
 }
 
-export const entryDetailQuery = (userId: string, entryId: EntryId) =>
-  queryOptions({
+/**
+ * The entry and its exercise as already cached by whichever list the user
+ * tapped through: Home, the Entries tab, a search result or an exercise's
+ * entries. Undefined when neither is cached, as on a deep link.
+ */
+function findCachedEntryDetail(
+  queryClient: QueryClient,
+  userId: string,
+  entryId: EntryId,
+): { detail: EntryDetail; updatedAt: number } | undefined {
+  // The prefix also matches detail queries, whose data is not a list.
+  const entryLists = queryClient.getQueriesData<unknown>({
+    queryKey: ["entries", userId],
+  });
+  for (const [entryKey, entries] of entryLists) {
+    if (!Array.isArray(entries)) continue;
+    const entry = (entries as EntryWithId[]).find((e) => e.id === entryId);
+    if (!entry) continue;
+
+    const exerciseCaches = queryClient.getQueriesData<unknown>({
+      queryKey: ["exercises", userId],
+    });
+    for (const [exerciseKey, data] of exerciseCaches) {
+      const exercise = Array.isArray(data)
+        ? (data as ExerciseWithId[]).find((ex) => ex.id === entry.exerciseId)
+        : exerciseKey[2] === entry.exerciseId && exerciseKey[3] === "detail"
+          ? (data as Exercise | null)
+          : undefined;
+      if (!exercise) continue;
+
+      // Age the copy by its older source, so a stale list still triggers a
+      // background refresh of the detail.
+      const updatedAt = Math.min(
+        queryClient.getQueryState(entryKey)?.dataUpdatedAt ?? 0,
+        queryClient.getQueryState(exerciseKey)?.dataUpdatedAt ?? 0,
+      );
+      return { detail: { ...entry, exercise }, updatedAt };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * One entry with its exercise. Every list that links here has already loaded
+ * the entry, so the query starts from that cached copy and the screen renders
+ * without a request; Firestore is only read when nothing is cached, as on a
+ * deep link. Opening an entry never loads the full entries or exercises list.
+ */
+export const entryDetailQuery = (
+  queryClient: QueryClient,
+  userId: string,
+  entryId: EntryId,
+) => {
+  let cached: ReturnType<typeof findCachedEntryDetail> | null = null;
+  const lookup = () =>
+    (cached ??= findCachedEntryDetail(queryClient, userId, entryId));
+
+  return queryOptions({
     queryKey: queryKeys.entryDetail(userId, entryId),
     queryFn: () => withTimeout("Entry", fetchEntryDetail(entryId, userId)),
+    initialData: () => lookup()?.detail,
+    initialDataUpdatedAt: () => lookup()?.updatedAt,
   });
+};
 
 export const exerciseDetailQuery = (userId: string, exerciseId: ExerciseId) =>
   queryOptions({
