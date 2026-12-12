@@ -38,7 +38,7 @@ data/firebase/
 import {
   getExercises,
   addExercise,
-  getEntries,
+  getEntriesPage,
   addEntry,
   dateToTimestamp,
 } from '@/data/firebase';
