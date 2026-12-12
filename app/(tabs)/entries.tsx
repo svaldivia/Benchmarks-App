@@ -2,15 +2,24 @@ import { QueryBoundary } from "@/components/QueryBoundary";
 import { SearchBar } from "@/components/SearchBar";
 import { useUserId } from "@/contexts/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
-import { Badge, Card } from "@/components/ds";
+import { Badge, Button, Card } from "@/components/ds";
 import { EntryWithId } from "@/data/firebase/entries";
 import { ExerciseWithId } from "@/data/firebase/exercises";
 import { timestampToDate } from "@/data/firebase/helpers";
-import { entrySearchQuery, exercisesQuery } from "@/data/firebase/queries";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import {
+  entryPagesQuery,
+  entrySearchQuery,
+  exercisesQuery,
+} from "@/data/firebase/queries";
+import { toSearchTerm } from "@/data/firebase/searchKeywords";
+import { useAppColors } from "@/hooks/useAppColors";
+import {
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { router } from "expo-router";
-import React, { useState, useTransition } from "react";
-import { FlatList, View } from "react-native";
+import React, { ReactElement, useState, useTransition } from "react";
+import { ActivityIndicator, FlatList, View } from "react-native";
 
 function EntryListItem({
   item,
@@ -50,9 +59,18 @@ function EntryListItem({
   );
 }
 
-function EntriesList({ searchTerm }: { searchTerm: string }) {
+function EntriesFlatList({
+  entries,
+  emptyText,
+  onEndReached,
+  footer,
+}: {
+  entries: EntryWithId[];
+  emptyText: string;
+  onEndReached?: () => void;
+  footer?: ReactElement | null;
+}) {
   const userId = useUserId();
-  const { data: entries } = useSuspenseQuery(entrySearchQuery(userId, searchTerm));
   const { data: exercises } = useSuspenseQuery(exercisesQuery(userId));
 
   return (
@@ -66,13 +84,85 @@ function EntriesList({ searchTerm }: { searchTerm: string }) {
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      onEndReached={onEndReached}
+      // Start the next page about half a screen before the end.
+      onEndReachedThreshold={0.5}
+      ListFooterComponent={footer ?? undefined}
       ListEmptyComponent={
         <ThemedText className="mt-10 text-center text-text-3">
-          {searchTerm.trim()
-            ? `No entries match “${searchTerm.trim()}”`
-            : "No entries yet"}
+          {emptyText}
         </ThemedText>
       }
+    />
+  );
+}
+
+/**
+ * Every entry, a page at a time: the first page suspends the screen, later
+ * pages load as the list nears its end and show a spinner below the rows. A
+ * failed later page keeps the rows already shown and offers a retry.
+ */
+function AllEntries() {
+  const userId = useUserId();
+  const colors = useAppColors();
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useSuspenseInfiniteQuery(entryPagesQuery(userId));
+
+  const entries = data.pages.flatMap((page) => page.entries);
+  const loadMore = () => {
+    // A failed page waits for the retry button rather than re-firing on
+    // every scroll event.
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  };
+
+  let footer: ReactElement | null = null;
+  if (isFetchingNextPage) {
+    footer = (
+      <ActivityIndicator className="py-4" color={colors.tint} />
+    );
+  } else if (isFetchNextPageError) {
+    footer = (
+      <View className="items-center gap-2 py-4">
+        <ThemedText className="text-sm text-text-2">
+          Couldn’t load more entries.
+        </ThemedText>
+        <Button
+          variant="secondary"
+          size="sm"
+          onPress={() => void fetchNextPage()}
+        >
+          Try again
+        </Button>
+      </View>
+    );
+  }
+
+  return (
+    <EntriesFlatList
+      entries={entries}
+      emptyText="No entries yet"
+      onEndReached={loadMore}
+      footer={footer}
+    />
+  );
+}
+
+function SearchResults({ searchTerm }: { searchTerm: string }) {
+  const userId = useUserId();
+  const { data: entries } = useSuspenseQuery(
+    entrySearchQuery(userId, searchTerm),
+  );
+  return (
+    <EntriesFlatList
+      entries={entries}
+      emptyText={`No entries match “${searchTerm.trim()}”`}
     />
   );
 }
@@ -94,7 +184,11 @@ export default function EntriesScreen() {
         />
       </View>
       <QueryBoundary resetKeys={[searchTerm]}>
-        <EntriesList searchTerm={searchTerm} />
+        {toSearchTerm(searchTerm) ? (
+          <SearchResults searchTerm={searchTerm} />
+        ) : (
+          <AllEntries />
+        )}
       </QueryBoundary>
     </View>
   );

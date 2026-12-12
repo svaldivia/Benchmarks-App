@@ -1,14 +1,18 @@
 import {
+  infiniteQueryOptions,
   queryOptions,
+  type InfiniteData,
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
 
 import {
   countEntriesSince,
+  EntriesPage,
+  EntriesPageCursor,
   EntryWithId,
-  getEntries,
   getEntriesForExercise,
+  getEntriesPage,
   getEntryById,
   getRecentEntries,
   searchEntries,
@@ -69,6 +73,9 @@ export const queryKeys = {
   // refreshes any open detail view.
   entryDetail: (userId: string, entryId: EntryId) =>
     ["entries", userId, entryId, "detail"] as const,
+  // The Entries tab's paged list, under the user's entries key so logging a
+  // new entry refetches the pages loaded so far.
+  entryPages: (userId: string) => ["entries", userId, "pages"] as const,
   // Also nested under the list keys, so a new entry or exercise invalidates
   // every cached search result along with the full list.
   entrySearch: (userId: string, searchTerm: string) =>
@@ -89,10 +96,23 @@ export const queryKeys = {
     ["exercises", userId, exerciseId, "detail"] as const,
 };
 
-export const entriesQuery = (userId: string) =>
-  queryOptions({
-    queryKey: queryKeys.entries(userId),
-    queryFn: () => withTimeout("Entries", getEntries(userId)),
+export const ENTRIES_PAGE_SIZE = 20;
+
+/**
+ * The Entries tab's list, newest first, one page of ENTRIES_PAGE_SIZE at a
+ * time: the first page on open, the next when the list scrolls near its end.
+ * Each page's cursor is the last document of the page before it.
+ */
+export const entryPagesQuery = (userId: string) =>
+  infiniteQueryOptions({
+    queryKey: queryKeys.entryPages(userId),
+    queryFn: ({ pageParam }) =>
+      withTimeout(
+        "Entries",
+        getEntriesPage(userId, ENTRIES_PAGE_SIZE, pageParam),
+      ),
+    initialPageParam: null as EntriesPageCursor | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 
 export const exercisesQuery = (userId: string) =>
@@ -125,30 +145,24 @@ export const entryCountLastWeekQuery = (userId: string) =>
   });
 
 /**
- * Entries matching `rawSearchTerm`, queried in Firestore. A blank search term
- * is the full list and shares its cache entry with entriesQuery, so clearing
- * the search box shows the list instantly. Terms are normalized before keying, so "Squat"
- * and "squat " are one request.
+ * Entries matching `rawSearchTerm`, queried in Firestore and capped at the
+ * search result limit, so it is not paged. Only for a non-blank term: with an
+ * empty search box the Entries tab shows entryPagesQuery instead. Terms are
+ * normalized before keying, so "Squat" and "squat " are one request.
  */
 export const entrySearchQuery = (userId: string, rawSearchTerm: string) => {
-  const searchTerm = toSearchTerm(rawSearchTerm);
-  // Same key and fetcher as entriesQuery, typed with a general key so both
-  // branches share one return type.
-  return queryOptions<EntryWithId[], Error, EntryWithId[], QueryKey>(
-    searchTerm
-      ? {
-          queryKey: queryKeys.entrySearch(userId, searchTerm),
-          queryFn: () =>
-            withTimeout("Search", searchEntries(userId, searchTerm)),
-        }
-      : {
-          queryKey: queryKeys.entries(userId),
-          queryFn: () => withTimeout("Entries", getEntries(userId)),
-        },
-  );
+  const searchTerm = toSearchTerm(rawSearchTerm) ?? "";
+  return queryOptions({
+    queryKey: queryKeys.entrySearch(userId, searchTerm),
+    queryFn: () => withTimeout("Search", searchEntries(userId, searchTerm)),
+  });
 };
 
-/** Exercises matching `rawSearchTerm`. See entrySearchQuery. */
+/**
+ * Exercises matching `rawSearchTerm`. A blank search term is the full list and
+ * shares its cache entry with exercisesQuery, so clearing the search box shows
+ * the list instantly.
+ */
 export const exerciseSearchQuery = (userId: string, rawSearchTerm: string) => {
   const searchTerm = toSearchTerm(rawSearchTerm);
   return queryOptions<ExerciseWithId[], Error, ExerciseWithId[], QueryKey>(
@@ -178,6 +192,17 @@ async function fetchEntryDetail(
 }
 
 /**
+ * The entries in a cached query under the user's entries key: a plain list, or
+ * the Entries tab's pages flattened. Undefined for anything else under that
+ * prefix, such as detail queries and the weekly count.
+ */
+function asEntryList(data: unknown): EntryWithId[] | undefined {
+  if (Array.isArray(data)) return data as EntryWithId[];
+  const pages = (data as InfiniteData<EntriesPage> | undefined)?.pages;
+  return Array.isArray(pages) ? pages.flatMap((page) => page.entries) : undefined;
+}
+
+/**
  * The entry and its exercise as already cached by whichever list the user
  * tapped through: Home, the Entries tab, a search result or an exercise's
  * entries. Undefined when neither is cached, as on a deep link.
@@ -187,13 +212,11 @@ function findCachedEntryDetail(
   userId: string,
   entryId: EntryId,
 ): { detail: EntryDetail; updatedAt: number } | undefined {
-  // The prefix also matches detail queries, whose data is not a list.
   const entryLists = queryClient.getQueriesData<unknown>({
     queryKey: ["entries", userId],
   });
-  for (const [entryKey, entries] of entryLists) {
-    if (!Array.isArray(entries)) continue;
-    const entry = (entries as EntryWithId[]).find((e) => e.id === entryId);
+  for (const [entryKey, data] of entryLists) {
+    const entry = asEntryList(data)?.find((e) => e.id === entryId);
     if (!entry) continue;
 
     const exerciseCaches = queryClient.getQueriesData<unknown>({
