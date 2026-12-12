@@ -14,7 +14,7 @@ import { router } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-const RECENT_COUNT = 3;
+const RECENT_COUNT = 5;
 
 function RecentRow({
   entry,
@@ -60,7 +60,7 @@ function RecentRow({
 function HomeContent() {
   const { user } = useAuth();
   const userId = useUserId();
-  // Home shows three rows and a count, so it loads just those rather than the
+  // Home shows five rows and a count, so it loads just those rather than the
   // whole history. The count is counted by Firestore and does not hold up the
   // screen: until it arrives, or if it fails (it needs a connection), the tile
   // shows a dash.
