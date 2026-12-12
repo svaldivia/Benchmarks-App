@@ -1,10 +1,12 @@
 import { queryOptions, type QueryKey } from "@tanstack/react-query";
 
 import {
+  countEntriesSince,
   EntryWithId,
   getEntries,
   getEntriesForExercise,
   getEntryById,
+  getRecentEntries,
   searchEntries,
 } from "./entries";
 import {
@@ -69,6 +71,12 @@ export const queryKeys = {
     ["entries", userId, "search", searchTerm] as const,
   exerciseSearch: (userId: string, searchTerm: string) =>
     ["exercises", userId, "search", searchTerm] as const,
+  // Home's reads, under the user's entries key so logging a new entry
+  // refreshes them.
+  recentEntries: (userId: string, count: number) =>
+    ["entries", userId, "recent", count] as const,
+  entryCountLastWeek: (userId: string) =>
+    ["entries", userId, "count", "last-7-days"] as const,
   // Also under the user's entries key, so logging a new entry refreshes it.
   entriesForExercise: (userId: string, exerciseId: ExerciseId) =>
     ["entries", userId, "exercise", exerciseId] as const,
@@ -87,6 +95,29 @@ export const exercisesQuery = (userId: string) =>
   queryOptions({
     queryKey: queryKeys.exercises(userId),
     queryFn: () => withTimeout("Exercises", getExercises(userId)),
+  });
+
+/** The newest `count` entries, without loading the rest of the list. */
+export const recentEntriesQuery = (userId: string, count: number) =>
+  queryOptions({
+    queryKey: queryKeys.recentEntries(userId, count),
+    queryFn: () => withTimeout("Entries", getRecentEntries(userId, count)),
+  });
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Entries logged in the last 7 days, counted by Firestore. The window ends
+ * when the query runs, so each refetch slides it forward.
+ */
+export const entryCountLastWeekQuery = (userId: string) =>
+  queryOptions({
+    queryKey: queryKeys.entryCountLastWeek(userId),
+    queryFn: () =>
+      withTimeout(
+        "Weekly count",
+        countEntriesSince(userId, new Date(Date.now() - WEEK_MS)),
+      ),
   });
 
 /**

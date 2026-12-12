@@ -5,12 +5,14 @@ import {
   deleteDoc,
   doc,
   DocumentData,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
   orderBy,
   query,
   QuerySnapshot,
+  Timestamp,
   updateDoc,
   where,
 } from "firebase/firestore";
@@ -52,6 +54,53 @@ export const getEntries = async (userId: string): Promise<EntryWithId[]> => {
   } catch (error) {
     console.error("Error getting entries:", error);
     throw new Error("Failed to fetch entries");
+  }
+};
+
+/** The user's `count` most recent entries, newest first. */
+export const getRecentEntries = async (
+  userId: string,
+  count: number,
+): Promise<EntryWithId[]> => {
+  try {
+    const q = query(
+      collection(db, ENTRIES_COLLECTION),
+      where("userId", "==", userId),
+      orderBy("createdDate", "desc"),
+      limit(count),
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...(doc.data() as Entry),
+    }));
+  } catch (error) {
+    console.error("Error getting recent entries:", error);
+    throw new Error("Failed to fetch recent entries");
+  }
+};
+
+/**
+ * How many of the user's entries were created at or after `since`, counted by
+ * Firestore without downloading them (billed as one read per 1,000 matches).
+ * The orderBy matches getEntries so both use the same composite index.
+ */
+export const countEntriesSince = async (
+  userId: string,
+  since: Date,
+): Promise<number> => {
+  try {
+    const q = query(
+      collection(db, ENTRIES_COLLECTION),
+      where("userId", "==", userId),
+      where("createdDate", ">=", Timestamp.fromDate(since)),
+      orderBy("createdDate", "desc"),
+    );
+    const snapshot = await getCountFromServer(q);
+    return snapshot.data().count;
+  } catch (error) {
+    console.error("Error counting entries:", error);
+    throw new Error("Failed to count entries");
   }
 };
 
