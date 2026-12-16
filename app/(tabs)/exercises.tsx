@@ -20,6 +20,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
+import { Host, Picker } from "@expo/ui";
 import { router } from "expo-router";
 import React, { useEffect, useState, useTransition } from "react";
 import {
@@ -264,38 +265,24 @@ export default function ExercisesScreen() {
                 <ThemedText className="mb-2 font-sans-semibold text-sm text-text-2">
                   Measured In *
                 </ThemedText>
-                <View className="flex-row flex-wrap gap-2">
-                  {units.map((unit) => {
-                    const isSelected = selectedUnit === unit;
-                    return (
-                      <Pressable
+                {/* Native menu on iOS (SwiftUI) and Android (Compose), <select> on web. */}
+                <Host matchContents>
+                  <Picker<Unit | "">
+                    selectedValue={selectedUnit ?? ""}
+                    onValueChange={(value) => setSelectedUnit(value || null)}
+                    accessibilityLabel="Measured in"
+                  >
+                    {/* Required, so nothing is chosen until the user picks. */}
+                    <Picker.Item label="Choose a unit" value="" />
+                    {units.map((unit) => (
+                      <Picker.Item
                         key={unit}
-                        className={`
-                          rounded-pill border px-4 py-2
-                          ${
-                            isSelected
-                              ? "border-brand bg-brand-subtle-2"
-                              : "border-border bg-brand-subtle"
-                          }
-                        `}
-                        onPress={() => setSelectedUnit(unit)}
-                      >
-                        <ThemedText
-                          className={`
-                            text-sm
-                            ${
-                              isSelected
-                                ? "font-semibold text-brand"
-                                : "text-text-2"
-                            }
-                          `}
-                        >
-                          {unitLabels[unit]}
-                        </ThemedText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                        label={unitLabels[unit]}
+                        value={unit}
+                      />
+                    ))}
+                  </Picker>
+                </Host>
               </View>
 
               <View className="mb-5">

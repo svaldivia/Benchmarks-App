@@ -275,7 +275,7 @@ function NewEntryScreenContent() {
             containerClassName="flex-1"
             label={unitLabels[unit]}
             numeric
-            suffix={unitSuffix(unit)}
+            suffix={unitSuffix(unit) || undefined}
             value={value}
             onChangeText={handleValueChange}
             placeholder={unit === "time" ? "m:ss" : "0"}

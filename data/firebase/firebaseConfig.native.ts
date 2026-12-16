@@ -5,6 +5,8 @@ import { initializeApp } from 'firebase/app';
 import { getReactNativePersistence, initializeAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
+import { connectEmulatorsIfConfigured } from './emulators';
+
 const firebaseConfig = {
   apiKey: 'AIzaSyCOzZsLX1BYviuwABFOSUn9KB3JUw-3nwc',
   authDomain: 'fit-benchmark-app.firebaseapp.com',
@@ -22,3 +24,5 @@ export const db = getFirestore(app);
 export const auth = initializeAuth(app, {
   persistence: getReactNativePersistence(ReactNativeAsyncStorage),
 });
+
+connectEmulatorsIfConfigured(db, auth);

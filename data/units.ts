@@ -17,34 +17,35 @@ export const exerciseUnit = (exercise: Pick<Exercise, 'unit'> | undefined) =>
 /** Rep max only means something for a lift. */
 export const isLoadUnit = (unit: Unit) => unit === 'lbs' || unit === 'kg';
 
-/** For time a faster result is better; for everything else, more is better. */
-export const lowerIsBetter = (unit: Unit) => unit === 'time';
+/** Time values are seconds; a lower time is the better result. */
+export const isTimeUnit = (unit: Unit) => unit === 'time';
 
 /** Short suffix shown after a value: "lb", "kg", "rounds", "reps"; none for time. */
 export const unitSuffix = (unit: Unit): string =>
   unit === 'lbs' ? 'lb' : unit === 'time' ? '' : unit;
 
-/** 75 → "1:15", 3725 → "1:02:05". */
-export const formatSeconds = (totalSeconds: number): string => {
-  const s = Math.round(totalSeconds);
-  const hours = Math.floor(s / 3600);
-  const minutes = Math.floor((s % 3600) / 60);
-  const seconds = String(s % 60).padStart(2, '0');
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
-    : `${minutes}:${seconds}`;
-};
+/**
+ * 75 → "1:15", 3725 → "1:02:05". Lets Date do the clock arithmetic: the
+ * ISO string of `seconds` after the epoch holds "hh:mm:ss" at 11–19 (UTC, so
+ * no time-zone shift), and the leading zeros are trimmed down to "m:ss".
+ * Good for anything under 24 hours.
+ */
+export const formatSeconds = (totalSeconds: number): string =>
+  new Date(Math.round(totalSeconds) * 1000)
+    .toISOString()
+    .slice(11, 19)
+    .replace(/^0(?:0:0?)?/, '');
 
 /**
- * Reads "ss", "m:ss" or "h:mm:ss" into seconds. Returns null for anything
- * else, including seconds or minutes of 60 or more after the first part.
+ * Reads "ss", "m:ss" or "h:mm:ss" into seconds, or null if the text is not
+ * one of those. JavaScript has no built-in duration parser.
  */
 export const parseDuration = (text: string): number | null => {
-  const parts = text.trim().split(':');
-  if (parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
-  const nums = parts.map(Number);
-  if (nums.slice(1).some((n) => n >= 60)) return null;
-  const seconds = nums.reduce((total, n) => total * 60 + n, 0);
+  if (!/^\d+(:[0-5]\d){0,2}$/.test(text.trim())) return null;
+  const seconds = text
+    .trim()
+    .split(':')
+    .reduce((total, part) => total * 60 + Number(part), 0);
   return seconds > 0 ? seconds : null;
 };
 

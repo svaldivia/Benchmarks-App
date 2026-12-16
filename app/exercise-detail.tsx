@@ -8,7 +8,7 @@ import { timestampToDate } from "@/data/firebase/helpers";
 import {
   exerciseUnit,
   formatValue,
-  lowerIsBetter,
+  isTimeUnit,
   unitLabels,
   unitSuffix,
 } from "@/data/units";
@@ -79,12 +79,12 @@ function EntryRow({ entry }: { entry: EntryWithId }) {
 function findPersonalBest(entries: EntryWithId[]): EntryWithId | null {
   const latest = entries[0];
   if (!latest) return null;
-  const lower = lowerIsBetter(latest.unit);
+  const fastestWins = isTimeUnit(latest.unit);
   let best: EntryWithId | null = null;
   for (const entry of entries) {
     if (entry.unit !== latest.unit) continue;
     const atLeastAsGood = best
-      ? lower
+      ? fastestWins
         ? entry.value <= best.value
         : entry.value >= best.value
       : true;
