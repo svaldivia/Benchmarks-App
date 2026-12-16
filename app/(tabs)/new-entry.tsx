@@ -7,7 +7,14 @@ import { Palette } from "@/constants/Colors";
 import { addEntry } from "@/data/firebase/entries";
 import { dateToTimestamp } from "@/data/firebase/helpers";
 import { exercisesQuery, queryKeys } from "@/data/firebase/queries";
-import { commonEntryTags, EntryTag } from "@/data/firebase/types";
+import { commonEntryTags, Entry, EntryTag, Unit } from "@/data/firebase/types";
+import {
+  exerciseUnit,
+  isLoadUnit,
+  parseDuration,
+  unitLabels,
+  unitSuffix,
+} from "@/data/units";
 import { useAppColors } from "@/hooks/useAppColors";
 import {
   useMutation,
@@ -35,7 +42,7 @@ function NewEntryScreenContent() {
   const queryClient = useQueryClient();
   const userId = useUserId();
   const [selectedExercise, setSelectedExercise] = useState("");
-  const [weight, setWeight] = useState("");
+  const [value, setValue] = useState("");
   const [repMax, setRepMax] = useState("");
   const [notes, setNotes] = useState("");
   const [selectedTags, setSelectedTags] = useState<EntryTag[]>([]);
@@ -51,13 +58,45 @@ function NewEntryScreenContent() {
 
   const repMaxOptions = Array.from({ length: 10 }, (_, i) => i + 1);
 
-  const isFormValid = selectedExercise && weight && repMax;
+  // The value field and whether rep max applies follow the chosen exercise.
+  const unit: Unit = exerciseUnit(
+    exerciseOptions.find((ex) => ex.id === selectedExercise),
+  );
+  const needsRepMax = isLoadUnit(unit);
 
-  const handleWeightChange = (text: string) => {
+  /** The value to store, or null while the field does not hold one yet. */
+  const parseValue = (text: string): number | null => {
+    if (unit === "time") return parseDuration(text);
+    const n = parseFloat(text);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+
+  const isFormValid =
+    !!selectedExercise &&
+    parseValue(value) !== null &&
+    (!needsRepMax || !!repMax);
+
+  const handleValueChange = (text: string) => {
+    if (unit === "time") {
+      setValue(text.replace(/[^0-9:]/g, ""));
+      return;
+    }
+    if (unit === "rounds" || unit === "reps") {
+      setValue(text.replace(/[^0-9]/g, ""));
+      return;
+    }
     const numericValue = text.replace(/[^0-9.]/g, "");
-    const parts = numericValue.split(".");
-    if (parts.length > 2) return;
-    setWeight(numericValue);
+    if (numericValue.split(".").length > 2) return;
+    setValue(numericValue);
+  };
+
+  const selectExercise = (exerciseId: string) => {
+    // A value typed for one unit (a weight, say) is meaningless in another.
+    if (exerciseId !== selectedExercise) {
+      setValue("");
+      setRepMax("");
+    }
+    setSelectedExercise(exerciseId);
   };
 
   const toggleTag = (tag: EntryTag) => {
@@ -108,7 +147,7 @@ function NewEntryScreenContent() {
       setShowSuccess(true);
       setTimeout(() => {
         setSelectedExercise("");
-        setWeight("");
+        setValue("");
         setRepMax("");
         setNotes("");
         setSelectedTags([]);
@@ -120,18 +159,22 @@ function NewEntryScreenContent() {
   });
 
   const saveEntry = () => {
-    if (!selectedExercise || !weight || !repMax) return;
+    const parsedValue = parseValue(value);
+    if (!isFormValid || parsedValue === null) return;
 
-    createEntry({
+    const entry: Entry = {
       exerciseId: selectedExercise,
-      value: parseFloat(weight),
-      unit: "lbs",
-      repMax: parseInt(repMax, 10),
+      value: parsedValue,
+      unit,
       createdDate: dateToTimestamp(new Date()),
       tags: selectedTags,
       notes,
       userId,
-    });
+    };
+    // Firestore rejects `undefined` fields, so repMax is left off entirely
+    // when the unit has none.
+    if (needsRepMax) entry.repMax = parseInt(repMax, 10);
+    createEntry(entry);
   };
 
   return (
@@ -197,7 +240,7 @@ function NewEntryScreenContent() {
                       selectedExercise === item.id ? "bg-brand-subtle" : ""
                     }`}
                     onPress={() => {
-                      setSelectedExercise(item.id);
+                      selectExercise(item.id);
                       setIsDropdownOpen(false);
                     }}
                   >
@@ -230,34 +273,43 @@ function NewEntryScreenContent() {
         <View className="mt-3 flex-row gap-3">
           <Input
             containerClassName="flex-1"
-            label="Weight"
+            label={unitLabels[unit]}
             numeric
-            suffix="lbs"
-            value={weight}
-            onChangeText={handleWeightChange}
-            placeholder="0"
-            keyboardType="decimal-pad"
+            suffix={unitSuffix(unit)}
+            value={value}
+            onChangeText={handleValueChange}
+            placeholder={unit === "time" ? "m:ss" : "0"}
+            keyboardType={
+              unit === "time"
+                ? "numbers-and-punctuation"
+                : unit === "lbs" || unit === "kg"
+                  ? "decimal-pad"
+                  : "number-pad"
+            }
+            hint={unit === "time" ? "Minutes and seconds, e.g. 4:35" : null}
           />
-          <View className="flex-1 gap-1.5">
-            <ThemedText className="font-sans-semibold text-sm text-text-2">
-              Rep Max
-            </ThemedText>
-            <Pressable
-              className="h-12 flex-row items-center justify-between rounded-xs border-[1.5px] border-field-border bg-field-bg px-4"
-              onPress={() => setIsRepMaxDropdownOpen(true)}
-            >
-              <ThemedText
-                className={`font-sans text-body-lg ${repMax ? "" : "text-text-3"}`}
-              >
-                {repMax ? `${repMax} RM` : "Select"}
+          {needsRepMax ? (
+            <View className="flex-1 gap-1.5">
+              <ThemedText className="font-sans-semibold text-sm text-text-2">
+                Rep Max
               </ThemedText>
-              <IconSymbol
-                size={16}
-                name="chevron.down"
-                color={colors.textSecondary}
-              />
-            </Pressable>
-          </View>
+              <Pressable
+                className="h-12 flex-row items-center justify-between rounded-xs border-[1.5px] border-field-border bg-field-bg px-4"
+                onPress={() => setIsRepMaxDropdownOpen(true)}
+              >
+                <ThemedText
+                  className={`font-sans text-body-lg ${repMax ? "" : "text-text-3"}`}
+                >
+                  {repMax ? `${repMax} RM` : "Select"}
+                </ThemedText>
+                <IconSymbol
+                  size={16}
+                  name="chevron.down"
+                  color={colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <Modal

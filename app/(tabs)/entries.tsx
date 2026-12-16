@@ -6,6 +6,7 @@ import { Badge, Card } from "@/components/ds";
 import { EntryWithId } from "@/data/firebase/entries";
 import { ExerciseWithId } from "@/data/firebase/exercises";
 import { timestampToDate } from "@/data/firebase/helpers";
+import { formatValue, unitSuffix } from "@/data/units";
 import { entrySearchQuery, exercisesQuery } from "@/data/firebase/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -38,13 +39,15 @@ function EntryListItem({
       </View>
       <View className="flex-row items-end justify-between">
         <ThemedText className="font-display text-h3 text-text">
-          {item.value}
-          <ThemedText className="text-body-lg text-text-3">
-            {" "}
-            {item.unit}
-          </ThemedText>
+          {formatValue(item.value, item.unit)}
+          {unitSuffix(item.unit) ? (
+            <ThemedText className="text-body-lg text-text-3">
+              {" "}
+              {unitSuffix(item.unit)}
+            </ThemedText>
+          ) : null}
         </ThemedText>
-        <Badge tone="brand">{item.repMax} RM</Badge>
+        {item.repMax ? <Badge tone="brand">{item.repMax} RM</Badge> : null}
       </View>
     </Card>
   );

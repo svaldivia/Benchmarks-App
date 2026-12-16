@@ -21,6 +21,15 @@ export const commonEntryTags = [
 export type EntryTag = (typeof commonEntryTags)[number];
 
 /**
+ * How an exercise is measured. Every entry for an exercise is recorded in the
+ * exercise's unit. `time` values are stored as whole seconds. `lbs` keeps the
+ * spelling older entries were saved with.
+ */
+export const units = ['lbs', 'kg', 'time', 'rounds', 'reps'] as const;
+
+export type Unit = (typeof units)[number];
+
+/**
  * Sentinel `ownerId` for the built-in movement catalog. Every user can read
  * these; nobody can write them (enforced in firestore.rules, not here).
  */
@@ -34,6 +43,12 @@ export type Exercise = {
   /** `GLOBAL_OWNER` for built-ins, otherwise the creating user's uid. */
   ownerId: string;
   /**
+   * What entries for this exercise are measured in. Exercises created before
+   * units existed have none; read them with `exerciseUnit`, which defaults
+   * them to lbs.
+   */
+  unit?: Unit;
+  /**
    * Lowercased word prefixes of `name` and `tags`, queried with
    * `array-contains` by searchExercises. Written by addExercise/updateExercise;
    * older documents get it from scripts/backfill-search-keywords.mjs.
@@ -45,9 +60,12 @@ export type ExerciseId = string;
 
 export type Entry = {
   exerciseId: string;
-  unit: string;
+  /** Copied from the exercise when the entry is saved. */
+  unit: Unit;
+  /** In `unit`; seconds when the unit is `time`. */
   value: number;
-  repMax: number;
+  /** Only for load units (lbs, kg). Absent on time, rounds and reps entries. */
+  repMax?: number;
   createdDate: Timestamp;
   tags: EntryTag[];
   notes: string;
