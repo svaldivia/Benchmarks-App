@@ -59,7 +59,7 @@ function EntryListItem({
   );
 }
 
-function EntriesFlatList({
+function EntriesList({
   entries,
   emptyText,
   onEndReached,
@@ -145,7 +145,7 @@ function AllEntries() {
   }
 
   return (
-    <EntriesFlatList
+    <EntriesList
       entries={entries}
       emptyText="No entries yet"
       onEndReached={loadMore}
@@ -160,7 +160,7 @@ function SearchResults({ searchTerm }: { searchTerm: string }) {
     entrySearchQuery(userId, searchTerm),
   );
   return (
-    <EntriesFlatList
+    <EntriesList
       entries={entries}
       emptyText={`No entries match “${searchTerm.trim()}”`}
     />
