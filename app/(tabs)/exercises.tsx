@@ -7,13 +7,20 @@ import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Palette } from "@/constants/Colors";
 import { addExercise, ExerciseWithId } from "@/data/firebase/exercises";
 import { exerciseSearchQuery, queryKeys } from "@/data/firebase/queries";
-import { commonExerciseTags, ExerciseTag } from "@/data/firebase/types";
+import {
+  commonExerciseTags,
+  ExerciseTag,
+  Unit,
+  units,
+} from "@/data/firebase/types";
+import { exerciseUnit, unitLabels } from "@/data/units";
 import { useAppColors } from "@/hooks/useAppColors";
 import {
   useMutation,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
+import { Host, Picker } from "@expo/ui";
 import { router } from "expo-router";
 import React, { useEffect, useState, useTransition } from "react";
 import {
@@ -42,15 +49,14 @@ function ExerciseListItem({ item }: { item: ExerciseWithId }) {
         {item.name}
       </ThemedText>
 
-      {item.tags.length > 0 ? (
-        <View className="mb-1 flex-row flex-wrap gap-1.5">
-          {item.tags.map((tag, index) => (
-            <Badge key={index} tone="brand">
-              {tag}
-            </Badge>
-          ))}
-        </View>
-      ) : null}
+      <View className="mb-1 flex-row flex-wrap gap-1.5">
+        <Badge>{unitLabels[exerciseUnit(item)]}</Badge>
+        {item.tags.map((tag, index) => (
+          <Badge key={index} tone="brand">
+            {tag}
+          </Badge>
+        ))}
+      </View>
 
       {item.description ? (
         <ThemedText className="mt-2 text-sm/snug text-text-2" numberOfLines={2}>
@@ -100,6 +106,7 @@ export default function ExercisesScreen() {
   const [newExerciseDescription, setNewExerciseDescription] = useState("");
   const [newExerciseLink, setNewExerciseLink] = useState("");
   const [selectedTags, setSelectedTags] = useState<ExerciseTag[]>([]);
+  const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
 
   // Created once per mount, not fresh instances each render: a re-render
   // mid-animation (the list refreshing after a save, for one) would otherwise
@@ -169,6 +176,7 @@ export default function ExercisesScreen() {
       setNewExerciseDescription("");
       setNewExerciseLink("");
       setSelectedTags([]);
+      setSelectedUnit(null);
     },
     onError: (error) => {
       console.error("Error adding exercise:", error);
@@ -176,13 +184,14 @@ export default function ExercisesScreen() {
   });
 
   const handleAddExercise = () => {
-    if (!newExerciseName.trim()) return;
+    if (!newExerciseName.trim() || !selectedUnit) return;
 
     createExercise({
       name: newExerciseName.trim(),
       description: newExerciseDescription.trim(),
       link: newExerciseLink.trim(),
       tags: selectedTags,
+      unit: selectedUnit,
       // User-created, so owned by this user rather than the global catalog.
       ownerId: userId,
     });
@@ -250,6 +259,30 @@ export default function ExercisesScreen() {
                   placeholderTextColor={colors.textMuted}
                   selectionColor={colors.tint}
                 />
+              </View>
+
+              <View className="mb-5">
+                <ThemedText className="mb-2 font-sans-semibold text-sm text-text-2">
+                  Measured In *
+                </ThemedText>
+                {/* Native menu on iOS (SwiftUI) and Android (Compose), <select> on web. */}
+                <Host matchContents>
+                  <Picker<Unit | "">
+                    selectedValue={selectedUnit ?? ""}
+                    onValueChange={(value) => setSelectedUnit(value || null)}
+                    accessibilityLabel="Measured in"
+                  >
+                    {/* Required, so nothing is chosen until the user picks. */}
+                    <Picker.Item label="Choose a unit" value="" />
+                    {units.map((unit) => (
+                      <Picker.Item
+                        key={unit}
+                        label={unitLabels[unit]}
+                        value={unit}
+                      />
+                    ))}
+                  </Picker>
+                </Host>
               </View>
 
               <View className="mb-5">
@@ -334,7 +367,7 @@ export default function ExercisesScreen() {
                 full
                 className="mt-2.5 mb-10"
                 onPress={handleAddExercise}
-                disabled={!newExerciseName.trim() || isSaving}
+                disabled={!newExerciseName.trim() || !selectedUnit || isSaving}
               >
                 {isSaving ? "Saving…" : "Save Exercise"}
               </Button>

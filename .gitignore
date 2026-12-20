@@ -53,3 +53,6 @@ yarn-error.*
 
 # AI
 .memsearch
+
+# Firebase emulator logs
+*-debug.log
