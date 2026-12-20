@@ -11,7 +11,9 @@ import {
   limit,
   orderBy,
   query,
+  QueryDocumentSnapshot,
   QuerySnapshot,
+  startAfter,
   Timestamp,
   updateDoc,
   where,
@@ -35,7 +37,25 @@ const MAX_IN_FILTER_VALUES = 30;
 
 export type EntryWithId = { id: EntryId } & Entry;
 
-export const getEntries = async (userId: string): Promise<EntryWithId[]> => {
+/** Where the next page starts: the last document of the previous page. */
+export type EntriesPageCursor = QueryDocumentSnapshot<DocumentData>;
+
+export type EntriesPage = {
+  entries: EntryWithId[];
+  /** Pass to the next call; null when this was the last page. */
+  nextCursor: EntriesPageCursor | null;
+};
+
+/**
+ * One page of the user's entries, newest first, starting after `cursor`.
+ * Reads one document past the page to learn whether another page exists, so
+ * the last page never costs an extra empty request.
+ */
+export const getEntriesPage = async (
+  userId: string,
+  pageSize: number,
+  cursor: EntriesPageCursor | null,
+): Promise<EntriesPage> => {
   try {
     // Composite query (equality + orderBy) — needs the userId/createdDate
     // index declared in firestore.indexes.json.
@@ -43,14 +63,17 @@ export const getEntries = async (userId: string): Promise<EntryWithId[]> => {
       collection(db, ENTRIES_COLLECTION),
       where("userId", "==", userId),
       orderBy("createdDate", "desc"),
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(pageSize + 1),
     );
     const querySnapshot = await getDocs(q);
-    const entries = querySnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...(doc.data() as Entry),
-    }));
+    const docs = querySnapshot.docs.slice(0, pageSize);
+    const hasMore = querySnapshot.docs.length > pageSize;
 
-    return entries;
+    return {
+      entries: docs.map((doc) => ({ id: doc.id, ...(doc.data() as Entry) })),
+      nextCursor: hasMore ? docs[docs.length - 1] : null,
+    };
   } catch (error) {
     console.error("Error getting entries:", error);
     throw new Error("Failed to fetch entries");
@@ -83,7 +106,7 @@ export const getRecentEntries = async (
 /**
  * How many of the user's entries were created at or after `since`, counted by
  * Firestore without downloading them (billed as one read per 1,000 matches).
- * The orderBy matches getEntries so both use the same composite index.
+ * The orderBy matches getEntriesPage so both use the same composite index.
  */
 export const countEntriesSince = async (
   userId: string,
@@ -135,7 +158,7 @@ export const searchEntries = async (
   rawSearchTerm: string,
 ): Promise<EntryWithId[]> => {
   const searchTerm = toSearchTerm(rawSearchTerm);
-  if (!searchTerm) return getEntries(userId);
+  if (!searchTerm) return [];
 
   try {
     const exercises = await searchExercises(userId, searchTerm);
