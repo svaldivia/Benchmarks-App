@@ -10,6 +10,7 @@ import { exercisesQuery, queryKeys } from "@/data/firebase/queries";
 import { commonEntryTags, Entry, EntryTag, Unit } from "@/data/firebase/types";
 import {
   exerciseUnit,
+  isDurationUnit,
   isLoadUnit,
   parseDuration,
   unitLabels,
@@ -66,7 +67,7 @@ function NewEntryScreenContent() {
 
   /** The value to store, or null while the field does not hold one yet. */
   const parseValue = (text: string): number | null => {
-    if (unit === "time") return parseDuration(text);
+    if (isDurationUnit(unit)) return parseDuration(text);
     const n = parseFloat(text);
     return Number.isFinite(n) && n > 0 ? n : null;
   };
@@ -77,7 +78,7 @@ function NewEntryScreenContent() {
     (!needsRepMax || !!repMax);
 
   const handleValueChange = (text: string) => {
-    if (unit === "time") {
+    if (isDurationUnit(unit)) {
       setValue(text.replace(/[^0-9:]/g, ""));
       return;
     }
@@ -278,15 +279,15 @@ function NewEntryScreenContent() {
             suffix={unitSuffix(unit) || undefined}
             value={value}
             onChangeText={handleValueChange}
-            placeholder={unit === "time" ? "m:ss" : "0"}
+            placeholder={isDurationUnit(unit) ? "m:ss" : "0"}
             keyboardType={
-              unit === "time"
+              isDurationUnit(unit)
                 ? "numbers-and-punctuation"
                 : unit === "lbs" || unit === "kg"
                   ? "decimal-pad"
                   : "number-pad"
             }
-            hint={unit === "time" ? "Minutes and seconds, e.g. 4:35" : null}
+            hint={isDurationUnit(unit) ? "Minutes and seconds, e.g. 4:35" : null}
           />
           {needsRepMax ? (
             <View className="flex-1 gap-1.5">

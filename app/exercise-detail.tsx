@@ -71,7 +71,8 @@ function EntryRow({ entry }: { entry: EntryWithId }) {
 }
 
 /**
- * The best entry: the fastest for time, otherwise the highest. Compared only
+ * The best entry: the fastest for "for time" workouts, otherwise the highest
+ * (so the longest hold). Compared only
  * against entries in the same unit as the most recent one so kg and lb are
  * never mixed. Ties go to the earliest entry, the day the PB was first hit.
  * Entries arrive newest first.

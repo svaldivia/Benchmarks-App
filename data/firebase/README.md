@@ -21,13 +21,13 @@ data/firebase/
 - `tags: string[]` - Array of tags for categorization
 - `link: string` - Optional link to exercise instructions/video
 - `description: string` - Exercise description
-- `unit?: Unit` - What entries are measured in: `lbs`, `kg`, `time`, `rounds` or `reps`. Exercises saved before units existed have none and are read as `lbs` (see `exerciseUnit` in `data/units.ts`)
+- `unit?: Unit` - What entries are measured in: `lbs`, `kg`, `time` (for time, faster wins), `hold` (longer wins), `rounds` or `reps`. Exercises saved before units existed have none and are read as `lbs` (see `exerciseUnit` in `data/units.ts`)
 
 ### Entry
 
 - `exerciseId: string` - Reference to exercise document ID
 - `unit: Unit` - Copied from the exercise when the entry is saved
-- `value: number` - The result in `unit`; seconds for `time`
+- `value: number` - The result in `unit`; seconds for `time` and `hold`
 - `repMax?: number` - Rep max, only for `lbs` and `kg`
 - `createdDate: Timestamp` - Firestore timestamp of entry creation
 - `tags: string[]` - Array of tags for the entry

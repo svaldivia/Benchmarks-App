@@ -3,7 +3,8 @@ import { Exercise, Unit } from '@/data/firebase/types';
 export const unitLabels: Record<Unit, string> = {
   lbs: 'Weight (lb)',
   kg: 'Weight (kg)',
-  time: 'Time',
+  time: 'For time',
+  hold: 'Hold (time)',
   rounds: 'Rounds',
   reps: 'Reps',
 };
@@ -17,12 +18,15 @@ export const exerciseUnit = (exercise: Pick<Exercise, 'unit'> | undefined) =>
 /** Rep max only means something for a lift. */
 export const isLoadUnit = (unit: Unit) => unit === 'lbs' || unit === 'kg';
 
-/** Time values are seconds; a lower time is the better result. */
+/** Values are seconds, typed and shown as m:ss. */
+export const isDurationUnit = (unit: Unit) => unit === 'time' || unit === 'hold';
+
+/** A "for time" result, where the lower time is the better one. A hold is not. */
 export const isTimeUnit = (unit: Unit) => unit === 'time';
 
-/** Short suffix shown after a value: "lb", "kg", "rounds", "reps"; none for time. */
+/** Short suffix shown after a value: "lb", "kg", "rounds", "reps"; none for durations. */
 export const unitSuffix = (unit: Unit): string =>
-  unit === 'lbs' ? 'lb' : unit === 'time' ? '' : unit;
+  unit === 'lbs' ? 'lb' : isDurationUnit(unit) ? '' : unit;
 
 /**
  * 75 → "1:15", 3725 → "1:02:05". Lets Date do the clock arithmetic: the
@@ -51,4 +55,4 @@ export const parseDuration = (text: string): number | null => {
 
 /** The value as it should read on screen, without the suffix. */
 export const formatValue = (value: number, unit: Unit): string =>
-  unit === 'time' ? formatSeconds(value) : String(value);
+  isDurationUnit(unit) ? formatSeconds(value) : String(value);

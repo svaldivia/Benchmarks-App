@@ -22,10 +22,14 @@ export type EntryTag = (typeof commonEntryTags)[number];
 
 /**
  * How an exercise is measured. Every entry for an exercise is recorded in the
- * exercise's unit. `time` values are stored as whole seconds. `lbs` keeps the
- * spelling older entries were saved with.
+ * exercise's unit. `lbs` keeps the spelling older entries were saved with.
+ *
+ * Two units are durations, stored as whole seconds, and differ only in which
+ * result is better:
+ * - `time`: "for time" workouts like Diane, where faster wins.
+ * - `hold`: holds like a handstand, where longer wins.
  */
-export const units = ['lbs', 'kg', 'time', 'rounds', 'reps'] as const;
+export const units = ['lbs', 'kg', 'time', 'hold', 'rounds', 'reps'] as const;
 
 export type Unit = (typeof units)[number];
 
@@ -62,7 +66,7 @@ export type Entry = {
   exerciseId: string;
   /** Copied from the exercise when the entry is saved. */
   unit: Unit;
-  /** In `unit`; seconds when the unit is `time`. */
+  /** In `unit`; seconds when the unit is `time` or `hold`. */
   value: number;
   /** Only for load units (lbs, kg). Absent on time, rounds and reps entries. */
   repMax?: number;
