@@ -3,6 +3,7 @@ import { useUserId } from "@/contexts/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
 import { Badge, Card, StatTile } from "@/components/ds";
 import { timestampToDate } from "@/data/firebase/helpers";
+import { formatValue, unitLabels, unitSuffix } from "@/data/units";
 import { entryDetailQuery } from "@/data/firebase/queries";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
@@ -65,19 +66,21 @@ function EntryDetail({ entryId }: { entryId: string }) {
           <Card className="flex-1">
             <StatTile
               size="sm"
-              label="Weight"
-              value={entry.value}
-              unit={entry.unit}
+              label={unitLabels[entry.unit]}
+              value={formatValue(entry.value, entry.unit)}
+              unit={unitSuffix(entry.unit) || undefined}
             />
           </Card>
-          <Card className="flex-1">
-            <StatTile
-              size="sm"
-              label="Rep Max"
-              value={entry.repMax}
-              unit="RM"
-            />
-          </Card>
+          {entry.repMax ? (
+            <Card className="flex-1">
+              <StatTile
+                size="sm"
+                label="Rep Max"
+                value={entry.repMax}
+                unit="RM"
+              />
+            </Card>
+          ) : null}
         </View>
 
         <Card>

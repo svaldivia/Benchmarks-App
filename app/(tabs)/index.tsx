@@ -4,6 +4,7 @@ import { Avatar, Badge, Card, StatTile } from "@/components/ds";
 import { useAuth, useUserId } from "@/contexts/AuthContext";
 import { EntryWithId } from "@/data/firebase/entries";
 import { timestampToDate } from "@/data/firebase/helpers";
+import { formatValue, unitSuffix } from "@/data/units";
 import {
   entryCountLastWeekQuery,
   exercisesQuery,
@@ -44,13 +45,17 @@ function RecentRow({
         </View>
         <View className="items-end gap-1">
           <ThemedText className="font-display text-h4 text-text">
-            {entry.value}
-            <ThemedText className="text-sm text-text-3">
-              {" "}
-              {entry.unit}
-            </ThemedText>
+            {formatValue(entry.value, entry.unit)}
+            {unitSuffix(entry.unit) ? (
+              <ThemedText className="text-sm text-text-3">
+                {" "}
+                {unitSuffix(entry.unit)}
+              </ThemedText>
+            ) : null}
           </ThemedText>
-          <Badge tone="brand">{entry.repMax} RM</Badge>
+          {entry.repMax ? (
+            <Badge tone="brand">{entry.repMax} RM</Badge>
+          ) : null}
         </View>
       </View>
     </Card>

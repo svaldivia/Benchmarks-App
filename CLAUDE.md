@@ -32,6 +32,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   ```
   This runs ESLint to check for code quality and style issues.
 
+- **Local test data:** to run the app with test data instead of the live Firebase project, use the Firebase emulators. Steps are in `data/firebase/README.md` → "Local emulators" (seed with `node scripts/seed-emulator.mjs`; test login `test@example.com` / `password123`). Never set `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST` in EAS or any build environment: it is for local runs only.
+
 ### Project Structure Overview
 
 - **Entry Point**: `expo-router/entry` (configured in package.json)

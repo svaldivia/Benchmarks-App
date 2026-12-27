@@ -1555,6 +1555,29 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/ui@npm:~58.0.21":
+  version: 58.0.30
+  resolution: "@expo/ui@npm:58.0.30"
+  dependencies:
+    sf-symbols-typescript: "npm:^2.1.0"
+  peerDependencies:
+    "@babel/core": "*"
+    expo: "*"
+    react: "*"
+    react-dom: "*"
+    react-native: "*"
+    react-native-worklets: "*"
+  peerDependenciesMeta:
+    "@babel/core":
+      optional: true
+    react-dom:
+      optional: true
+    react-native-worklets:
+      optional: true
+  checksum: 10c0/f5438e362225c4be59a966eb53363223ba4a93630ad96f02d7d4dbad4e7b554ee22ac70e47eaa87dfd748b13819aa897f2fb845ba1ca963333080cfcdee878a5
+  languageName: node
+  linkType: hard
+
 "@expo/vector-icons@npm:^15.0.2":
   version: 15.1.1
   resolution: "@expo/vector-icons@npm:15.1.1"
@@ -4078,6 +4101,7 @@ __metadata:
     "@expo-google-fonts/hanken-grotesk": "npm:^0.4.3"
     "@expo-google-fonts/jetbrains-mono": "npm:^0.4.1"
     "@expo-google-fonts/saira": "npm:^0.4.2"
+    "@expo/ui": "npm:~58.0.21"
     "@expo/vector-icons": "npm:^15.0.2"
     "@react-native-async-storage/async-storage": "npm:2.2.0"
     "@tailwindcss/postcss": "npm:^4.3.0"

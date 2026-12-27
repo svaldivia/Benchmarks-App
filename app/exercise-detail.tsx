@@ -6,6 +6,13 @@ import { useUserId } from "@/contexts/AuthContext";
 import { EntryWithId } from "@/data/firebase/entries";
 import { timestampToDate } from "@/data/firebase/helpers";
 import {
+  exerciseUnit,
+  formatValue,
+  isTimeUnit,
+  unitLabels,
+  unitSuffix,
+} from "@/data/units";
+import {
   entriesForExerciseQuery,
   exerciseDetailQuery,
 } from "@/data/firebase/queries";
@@ -46,13 +53,17 @@ function EntryRow({ entry }: { entry: EntryWithId }) {
         </View>
         <View className="items-end gap-1">
           <ThemedText className="font-display text-h4 text-text">
-            {entry.value}
-            <ThemedText className="text-sm text-text-3">
-              {" "}
-              {entry.unit}
-            </ThemedText>
+            {formatValue(entry.value, entry.unit)}
+            {unitSuffix(entry.unit) ? (
+              <ThemedText className="text-sm text-text-3">
+                {" "}
+                {unitSuffix(entry.unit)}
+              </ThemedText>
+            ) : null}
           </ThemedText>
-          <Badge tone="brand">{entry.repMax} RM</Badge>
+          {entry.repMax ? (
+            <Badge tone="brand">{entry.repMax} RM</Badge>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -60,17 +71,25 @@ function EntryRow({ entry }: { entry: EntryWithId }) {
 }
 
 /**
- * The heaviest entry, compared only against entries in the same unit as the
- * most recent one so kg and lb are never mixed. Ties go to the earliest entry,
- * the day the PB was first hit. Entries arrive newest first.
+ * The best entry: the fastest for "for time" workouts, otherwise the highest
+ * (so the longest hold). Compared only
+ * against entries in the same unit as the most recent one so kg and lb are
+ * never mixed. Ties go to the earliest entry, the day the PB was first hit.
+ * Entries arrive newest first.
  */
 function findPersonalBest(entries: EntryWithId[]): EntryWithId | null {
   const latest = entries[0];
   if (!latest) return null;
+  const fastestWins = isTimeUnit(latest.unit);
   let best: EntryWithId | null = null;
   for (const entry of entries) {
     if (entry.unit !== latest.unit) continue;
-    if (!best || entry.value >= best.value) best = entry;
+    const atLeastAsGood = best
+      ? fastestWins
+        ? entry.value <= best.value
+        : entry.value >= best.value
+      : true;
+    if (atLeastAsGood) best = entry;
   }
   return best;
 }
@@ -95,12 +114,14 @@ function PersonalBestCard({ entry }: { entry: EntryWithId }) {
         <StatTile
           onBrand
           label="Personal Best"
-          value={entry.value}
-          unit={entry.unit}
+          value={formatValue(entry.value, entry.unit)}
+          unit={unitSuffix(entry.unit) || undefined}
         />
-        <ThemedText className="font-sans-bold text-body-lg text-white">
-          {entry.repMax} RM
-        </ThemedText>
+        {entry.repMax ? (
+          <ThemedText className="font-sans-bold text-body-lg text-white">
+            {entry.repMax} RM
+          </ThemedText>
+        ) : null}
       </View>
       <ThemedText className="mt-2 text-sm text-white/70">{date}</ThemedText>
       {entry.notes ? (
@@ -136,15 +157,14 @@ function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
           <ThemedText type="title" className="mb-2">
             {exercise.name}
           </ThemedText>
-          {exercise.tags.length > 0 ? (
-            <View className="mb-1 flex-row flex-wrap gap-1.5">
-              {exercise.tags.map((tag) => (
-                <Badge key={tag} tone="brand">
-                  {tag}
-                </Badge>
-              ))}
-            </View>
-          ) : null}
+          <View className="mb-1 flex-row flex-wrap gap-1.5">
+            <Badge>{unitLabels[exerciseUnit(exercise)]}</Badge>
+            {exercise.tags.map((tag) => (
+              <Badge key={tag} tone="brand">
+                {tag}
+              </Badge>
+            ))}
+          </View>
           {exercise.description ? (
             <ThemedText className="mt-2 text-body/snug text-text-2">
               {exercise.description}
