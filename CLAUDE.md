@@ -90,3 +90,36 @@ This is an Expo-based React Native application. When making changes:
 2. Changes to files will automatically refresh in the development environment
 3. Use appropriate platform simulators/emulators for testing
 4. Platform-specific code can be created with `.ios.tsx` or `.android.tsx` extensions
+
+## Pull requests
+
+### Screenshots and recordings
+
+**Never commit screenshots or recordings to this repo.** Attach them to the pull
+request instead, with GitHub CLI's `--attach`:
+
+```bash
+# on an existing PR — appends to the body
+gh pr edit 22 --attach './error-toast-flow.gif#Error toast flow, light then dark'
+
+# or when opening one
+gh pr create --title "..." --body-file body.md --attach ./before.png --attach ./after.png
+```
+
+The text after `#` is alt text; without it the filename is used. If the body
+already references the file by its local path, `--attach` rewrites that
+reference in place instead of appending, so you can write ordinary Markdown,
+preview it locally, and post it unchanged.
+
+`--attach` needs a recent GitHub CLI: 2.108 has it, 2.89 does not. It needs push
+access to the repo, and takes image and video files only.
+
+This replaces the older habit of committing a GIF under `docs/pr-media/` and
+embedding it by commit SHA. Those uploads cost every clone the file's weight
+forever, for something only a PR reader ever looks at.
+
+> **Claude Code cloud sessions cannot do this step.** Their egress proxy
+> requires every request body to GitHub to be JSON, and an upload is binary, so
+> it fails with HTTP 415 no matter which CLI version is installed. A cloud
+> session should produce the recording, hand the file to the user, and give them
+> the `--attach` command to run. Do not fall back to committing the file.
