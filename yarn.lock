@@ -4409,6 +4409,7 @@ __metadata:
     react-native-safe-area-context: "npm:~5.10.1"
     react-native-screens: "npm:~4.30.0"
     react-native-svg: "npm:15.16.0"
+    react-native-toast-message: "npm:^2.5.3"
     react-native-web: "npm:~0.21.4"
     react-native-webview: "npm:14.0.1"
     react-native-worklets: "npm:0.13.0"
@@ -9044,6 +9045,16 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/8196b9f9fae75643a58c61c3411a2121d65d33c9ddd447f9cf2cba8e7131e45b621e34950b3e1918788ee4137ee034e7ae59f960cb85e79561b180d9bfb31539
+  languageName: node
+  linkType: hard
+
+"react-native-toast-message@npm:^2.5.3":
+  version: 2.5.3
+  resolution: "react-native-toast-message@npm:2.5.3"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/cbed6e4e65dd082b553d5aae7f75a67347d4d87c43c5451895f2172631356380a8b3fb07a87d348e1fc116c46934c34389caf765fa7c878581e747f3b979dc02
   languageName: node
   linkType: hard
 

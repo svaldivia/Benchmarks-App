@@ -2,7 +2,7 @@ import { QueryBoundary } from "@/components/QueryBoundary";
 import { SearchBar } from "@/components/SearchBar";
 import { useUserId } from "@/auth/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
-import { Badge, Button, Card, IconButton } from "@/components/ds";
+import { Badge, Button, Card, IconButton, toast, ToastHost } from "@/components/ds";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Palette } from "@/constants/Colors";
 import { addExercise, ExerciseWithId } from "@/data/firebase/exercises";
@@ -180,6 +180,12 @@ export default function ExercisesScreen() {
     },
     onError: (error) => {
       console.error("Error adding exercise:", error);
+      // The modal is deliberately left open (only onSuccess closes it), so the
+      // user keeps what they typed and can just press Save again.
+      toast.error(
+        "Couldn’t add exercise",
+        "This exercise wasn’t saved. Check your connection and try again."
+      );
     },
   });
 
@@ -374,6 +380,11 @@ export default function ExercisesScreen() {
             </ScrollView>
           </View>
         </View>
+        {/* A native Modal renders above the root view, so the host in
+            app/_layout.tsx cannot draw over it. The library's documented fix is
+            a second instance inside the Modal; whichever mounted most recently
+            receives show(), so this one serves while the Modal is open. */}
+        <ToastHost />
       </Modal>
 
       {showSuccess && (

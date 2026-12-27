@@ -22,7 +22,7 @@ import { AppState, Platform, View } from "react-native";
 import "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Button } from "@/components/ds";
+import { Button, ToastHost } from "@/components/ds";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { QUERY_STALE_TIME } from "@/data/firebase/queries";
 import { useColorScheme } from "@/hooks/useColorScheme";
@@ -147,6 +147,10 @@ export default function RootLayout() {
           <RootNavigator />
         </AuthProvider>
         <StatusBar style="auto" />
+        {/* Last child, and outside the navigator, so toasts draw above every
+            screen and outlive the screen that raised them — a sign-out failure
+            must still be readable after settings.tsx has gone. */}
+        <ToastHost />
       </ThemeProvider>
     </QueryClientProvider>
   );
