@@ -92,3 +92,32 @@ This is an Expo-based React Native application. When making changes:
 2. Changes to files will automatically refresh in the development environment
 3. Use appropriate platform simulators/emulators for testing
 4. Platform-specific code can be created with `.ios.tsx` or `.android.tsx` extensions
+
+## Pull requests
+
+### Screenshots and recordings
+
+**Never commit screenshots or recordings to this repo.** Attach them to the pull
+request instead, with GitHub CLI's `--attach`:
+
+```bash
+# on an existing PR — appends to the body
+gh pr edit <number> --attach './login-error.gif#The login error state'
+
+# or when opening one
+gh pr create --title "..." --body-file body.md --attach ./before.png --attach ./after.png
+```
+
+The text after `#` is alt text; without it the filename is used. If the body
+already references the file by its local path, `--attach` rewrites that
+reference in place instead of appending, so you can write ordinary Markdown,
+preview it locally, and post it unchanged.
+
+`--attach` needs a recent GitHub CLI: 2.108 has it, 2.89 does not. It needs push
+access to the repo, and takes image and video files only.
+
+> **From a Claude Code cloud session:** produce the recording, hand the file to
+> the user, and give them the `--attach` command to run. Do not commit the file
+> instead. The upload cannot work from there — the egress proxy requires JSON
+> request bodies to GitHub, so a binary upload returns 415 on every CLI version.
+> Don't spend time retrying it.
