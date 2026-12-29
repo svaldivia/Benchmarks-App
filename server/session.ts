@@ -1,7 +1,5 @@
 import { importPKCS8, jwtVerify, SignJWT } from "jose";
 
-import { SESSION_IDLE_SECONDS } from "@/constants/session";
-
 /**
  * Server half of the website's login cookie. Imported only by
  * app/api/session+api.ts; nothing here may reach the client bundle.
@@ -71,13 +69,17 @@ export async function lookUpUser(idToken: string): Promise<FirebaseUser> {
   return users[0];
 }
 
-export function createCookieToken(account: ServiceAccount, uid: string) {
+export function createCookieToken(
+  account: ServiceAccount,
+  uid: string,
+  lifetimeSeconds: number,
+) {
   return new SignJWT()
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(uid)
     .setAudience(COOKIE_AUDIENCE)
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_IDLE_SECONDS}s`)
+    .setExpirationTime(`${lifetimeSeconds}s`)
     .sign(cookieKey(account));
 }
 
@@ -137,8 +139,8 @@ export function readCookie(request: Request): string | null {
 
 const cookieAttributes = `Path=/; HttpOnly; SameSite=Strict${IS_PRODUCTION ? "; Secure" : ""}`;
 
-export const setCookieHeader = (token: string) =>
-  `${COOKIE_NAME}=${token}; Max-Age=${SESSION_IDLE_SECONDS}; ${cookieAttributes}`;
+export const setCookieHeader = (token: string, lifetimeSeconds: number) =>
+  `${COOKIE_NAME}=${token}; Max-Age=${lifetimeSeconds}; ${cookieAttributes}`;
 
 export const clearCookieHeader = () =>
   `${COOKIE_NAME}=; Max-Age=0; ${cookieAttributes}`;

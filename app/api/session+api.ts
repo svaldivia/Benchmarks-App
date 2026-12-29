@@ -1,4 +1,8 @@
 import {
+  INSTALLED_SESSION_SECONDS,
+  SESSION_IDLE_SECONDS,
+} from "@/constants/session";
+import {
   clearCookieHeader,
   createCookieToken,
   getServiceAccount,
@@ -60,8 +64,14 @@ export async function POST(request: Request) {
       return respond({ error: "FIREBASE_SERVICE_ACCOUNT is not set" }, 503);
     }
     const { localId } = await lookUpUser(body.idToken);
-    const cookie = await createCookieToken(account, localId);
-    return respond({ ok: true }, 200, setCookieHeader(cookie));
+    // The browser's word is enough: whoever holds a valid ID token is already
+    // logged in, and this only decides how long this device remembers it.
+    const lifetime =
+      body.installed === true
+        ? INSTALLED_SESSION_SECONDS
+        : SESSION_IDLE_SECONDS;
+    const cookie = await createCookieToken(account, localId, lifetime);
+    return respond({ ok: true }, 200, setCookieHeader(cookie, lifetime));
   } catch (error) {
     if (error instanceof RejectedError) {
       return respond({ error: "Invalid ID token" }, 401);

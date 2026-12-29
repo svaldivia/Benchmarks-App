@@ -15,6 +15,7 @@ import { auth } from './firebaseConfig';
 const ENDPOINT = '/api/session';
 const LAST_ACTIVE_KEY = 'session:last-active';
 const LOGGED_OUT_KEY = 'session:logged-out';
+const INSTALLED_KEY = 'session:installed';
 /** How often to push the cookie's expiry back while the site is in use. */
 const RENEW_INTERVAL_MS = 60 * 60_000;
 /** The app shows nothing until the session is restored, so don't wait long. */
@@ -23,7 +24,27 @@ const RESTORE_TIMEOUT_MS = 5_000;
 let lastRenewedAt = 0;
 let pendingSave: Promise<void> = Promise.resolve();
 
+/** Running from a home screen or app launcher icon, not in a browser tab. */
+function isRunningInstalled() {
+  return (
+    // iOS only, and set there even without a web app manifest.
+    (navigator as { standalone?: boolean }).standalone === true ||
+    window.matchMedia('(display-mode: standalone), (display-mode: minimal-ui)')
+      .matches
+  );
+}
+
+/**
+ * Whether this login belongs to the installed app and so never goes idle.
+ * Outside iOS the app shares its storage with the browser, so a tab has to
+ * honour the app's login too: signing out there would sign out both.
+ */
+function isInstalled() {
+  return isRunningInstalled() || localStorage.getItem(INSTALLED_KEY) !== null;
+}
+
 function isIdle() {
+  if (isInstalled()) return false;
   // No timestamp means a login from before this check existed: let it stay.
   const lastActive = Number(localStorage.getItem(LAST_ACTIVE_KEY) ?? Date.now());
   return Date.now() - lastActive > SESSION_IDLE_SECONDS * 1000;
@@ -67,6 +88,8 @@ export async function restoreSession(): Promise<void> {
 export function saveSession(user: User): Promise<void> {
   localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
   localStorage.removeItem(LOGGED_OUT_KEY);
+  const installed = isInstalled();
+  if (installed) localStorage.setItem(INSTALLED_KEY, '1');
   lastRenewedAt = Date.now();
 
   pendingSave = (async () => {
@@ -75,7 +98,7 @@ export function saveSession(user: User): Promise<void> {
       const res = await fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify({ idToken, installed }),
       });
       if (!res.ok) console.warn('Could not save session', res.status);
     } catch (error) {
@@ -88,6 +111,7 @@ export function saveSession(user: User): Promise<void> {
 export async function endSession(): Promise<void> {
   localStorage.setItem(LOGGED_OUT_KEY, '1');
   localStorage.removeItem(LAST_ACTIVE_KEY);
+  localStorage.removeItem(INSTALLED_KEY);
   // A save still in flight would put the cookie back after it is deleted.
   await pendingSave;
   try {

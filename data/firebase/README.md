@@ -87,6 +87,11 @@ login was lost. The website therefore also keeps a login cookie:
 - After 3 days without a visit the cookie expires, and a login still in storage
   is signed out on the next visit (`session.ts`). Logging out, disabling the
   account or changing its password also ends it.
+- The installed app (home screen or app launcher) has no 3-day limit. Its cookie
+  lasts 400 days, the most browsers allow, and renews on use. Outside iOS it
+  shares storage with the browser, so tabs there drop the limit too until
+  logout. On iOS the copied cookie still has Safari's 3 days until the app is
+  first opened.
 
 The native apps don't use any of this (`session.native.ts`).
 
