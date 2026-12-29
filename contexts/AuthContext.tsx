@@ -1,4 +1,10 @@
 import { auth } from "@/data/firebase/firebaseConfig";
+import {
+  endSession,
+  restoreSession,
+  saveSession,
+  watchSessionActivity,
+} from "@/data/firebase/session";
 import { onAuthStateChanged, User } from "firebase/auth";
 import React, {
   createContext,
@@ -20,14 +26,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
-    // Single subscription for the app. The first invocation resolves the
-    // persisted session (readiness); subsequent ones keep `user` live across
-    // login/logout.
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setInitializing(false);
+    let cancelled = false;
+    let unsubscribe = () => {};
+    let wasLoggedIn = false;
+
+    // On web this may log in from the session cookie, so the listener waits
+    // for it: otherwise its first call would flash the login screen.
+    restoreSession().then(() => {
+      if (cancelled) return;
+      // Single subscription for the app. The first invocation resolves the
+      // persisted session (readiness); subsequent ones keep `user` live across
+      // login/logout.
+      unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+        if (nextUser) saveSession(nextUser);
+        else if (wasLoggedIn) endSession();
+        wasLoggedIn = !!nextUser;
+
+        setUser(nextUser);
+        setInitializing(false);
+      });
     });
-    return unsubscribe;
+    const stopWatching = watchSessionActivity();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      stopWatching();
+    };
   }, []);
 
   const value = useMemo(() => ({ user, initializing }), [user, initializing]);

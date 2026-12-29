@@ -4125,6 +4125,7 @@ __metadata:
     expo-system-ui: "npm:~58.0.6"
     expo-web-browser: "npm:~58.0.6"
     firebase: "npm:^12.0.0"
+    jose: "npm:^6.3.1"
     nativewind: "npm:^5.0.0-preview.4"
     oxfmt: "npm:^0.53.0"
     postcss: "npm:^8.5.15"
@@ -6732,6 +6733,13 @@ __metadata:
   bin:
     jiti: lib/jiti-cli.mjs
   checksum: 10c0/1b1e2310a490dce1aeea3da5f5dfe18273516c20ce48be2e98eb8ea452d5f3dcc8fd0cfd6d28b4052a24c5dbab6e3089b2d7e79f0bce7915b10d750929563c42
+  languageName: node
+  linkType: hard
+
+"jose@npm:^6.3.1":
+  version: 6.3.1
+  resolution: "jose@npm:6.3.1"
+  checksum: 10c0/3d5389b9de826b1ec2a51677ba41b986f2c034ee5505c39290ba8d5f925c46cd23e563c1fee39891b129060aeea99102ffabb0ad37ab3510d48cdd28479c15df
   languageName: node
   linkType: hard
 
