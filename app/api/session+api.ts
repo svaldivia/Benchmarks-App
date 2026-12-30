@@ -48,8 +48,7 @@ export async function GET(request: Request) {
 
 /** Firebase ID token → a new cookie, good for another idle period. */
 export async function POST(request: Request) {
-  // Another site can only send JSON after a CORS preflight, which this route
-  // does not answer. That stops it from logging someone into its own account.
+  // Prevents login CSRF.
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return respond({ error: "Expected JSON" }, 415);
   }
