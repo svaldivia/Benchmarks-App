@@ -46,10 +46,10 @@ sequenceDiagram
   Note over S,A: Add to Home Screen copies the cookie
   A->>V: GET, sends the cookie
   V->>F: Is the account still OK?
-  V-->>A: Custom token (5 minutes)
+  V-->>A: Custom token
   A->>F: Sign in with the custom token
   A->>V: POST ID token, installed
-  V-->>A: Cookie (400 days)
+  V-->>A: Cookie (14 days)
 ```
 
 ## How long a login lasts
@@ -57,7 +57,7 @@ sequenceDiagram
 | Where | Ends after | Renewed |
 | --- | --- | --- |
 | Browser tab | 3 days without a visit | On login, on opening the site, and on returning to it (at most hourly) |
-| Installed website | 400 days without use for the cookie, the most browsers allow; a login still in IndexedDB has no limit | Same |
+| Installed website | No limit. Its cookie lasts 14 days, the most Firebase allows, but is only needed if the phone clears the app's storage | Same |
 | Native apps | No limit | – |
 
 - Logging out clears the login and cookie on that device.
@@ -75,24 +75,14 @@ sequenceDiagram
 | `auth/session.ts` | Browser side: restore, renew, end, inactivity check |
 | `auth/session.native.ts` | Does nothing; the native apps need no cookie |
 | `app/api/session+api.ts` | The endpoint: `GET` redeems the cookie, `POST` sets it, `DELETE` clears it |
-| `server/session.ts` | Signs and checks the cookie, and talks to Firebase |
+| `server/session.ts` | Sets up `firebase-admin` and reads and writes the cookie header |
 | `auth/constants.ts` | Session lengths |
-
-What may import what:
-
-- `server/` holds the code that uses secrets. Only API routes (`app/**/*+api.ts`)
-  may import it, never screens, components or `auth/`.
-- `auth/` is app code, for screens and components. The exception is
-  `auth/constants.ts`, which the server uses too, so it must stay plain values
-  with no imports.
-- The browser and server otherwise only talk through `/api/session`.
 
 The browser tracks its side in one `localStorage` value, `session`: a last-active
 timestamp, `installed` or `logged-out`.
 
-The cookie is HttpOnly, so page scripts can't read it. It is a JWT holding the
-user's ID, signed with the service account's private key, and nothing is stored
-on the server.
+The cookie is a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies),
+HttpOnly so page scripts can't read it. Nothing is stored on our server.
 
 ## Setup
 
@@ -101,14 +91,13 @@ account key, from Firebase console → Project settings → Service accounts →
 Generate new private key. Without it the website works but sets no cookie.
 
 - Add it to the EAS `production` environment as **Sensitive**. EAS Hosting can't
-  read **Secret** variables, and the route also reads
-  `EXPO_PUBLIC_FIREBASE_API_KEY`, so that can't be Secret either.
+  read **Secret** variables.
 - Never commit it or give it an `EXPO_PUBLIC_` prefix.
-- Redeploy after changing it. A new key invalidates every cookie.
+- Redeploy after changing it.
 
 With the [local emulators](../data/firebase/README.md#local-emulators) any RSA
 key works. This adds one to `.env.local`:
 
 ```bash
-node -e 'const {privateKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048,privateKeyEncoding:{type:"pkcs8",format:"pem"},publicKeyEncoding:{type:"spki",format:"pem"}});console.log("FIREBASE_SERVICE_ACCOUNT="+JSON.stringify({client_email:"dev@example.com",private_key:privateKey}))' >> .env.local
+node -e 'const {privateKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048,privateKeyEncoding:{type:"pkcs8",format:"pem"},publicKeyEncoding:{type:"spki",format:"pem"}});console.log("FIREBASE_SERVICE_ACCOUNT="+JSON.stringify({project_id:"fit-benchmark-app",client_email:"dev@example.com",private_key:privateKey}))' >> .env.local
 ```

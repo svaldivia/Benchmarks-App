@@ -4,12 +4,9 @@ import {
 } from "@/auth/constants";
 import {
   clearCookieHeader,
-  createCookieToken,
-  getServiceAccount,
-  lookUpUser,
+  getAdminAuth,
+  isSessionEnded,
   readCookie,
-  redeemCookieToken,
-  RejectedError,
   setCookieHeader,
 } from "@/server/session";
 
@@ -33,13 +30,17 @@ export async function GET(request: Request) {
   if (!cookie) return respond({ token: null });
 
   try {
-    const account = getServiceAccount();
-    if (!account) return respond({ token: null });
+    const auth = getAdminAuth();
+    if (!auth) return respond({ token: null });
 
-    const token = await redeemCookieToken(account, cookie);
-    return respond({ token }, 200, token ? undefined : clearCookieHeader());
+    // `true` also checks that the account wasn't disabled and its password
+    // wasn't changed since the cookie was issued.
+    const { uid } = await auth.verifySessionCookie(cookie, true);
+    return respond({ token: await auth.createCustomToken(uid) });
   } catch (error) {
-    // Keep the cookie: this is an outage, not a verdict on the session.
+    if (isSessionEnded(error)) {
+      return respond({ token: null }, 200, clearCookieHeader());
+    }
     console.error("Could not restore session", error);
     return respond({ error: "Could not restore session" }, 502);
   }
@@ -57,22 +58,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    const account = getServiceAccount();
-    if (!account) {
+    const auth = getAdminAuth();
+    if (!auth) {
       return respond({ error: "FIREBASE_SERVICE_ACCOUNT is not set" }, 503);
     }
-    const { localId } = await lookUpUser(body.idToken);
     // Safe to trust the browser here: it only sets how long the login lasts.
     const lifetime =
       body.installed === true
         ? INSTALLED_SESSION_SECONDS
         : SESSION_IDLE_SECONDS;
-    const cookie = await createCookieToken(account, localId, lifetime);
+    const cookie = await auth.createSessionCookie(body.idToken, {
+      expiresIn: lifetime * 1000,
+    });
     return respond({ ok: true }, 200, setCookieHeader(cookie, lifetime));
   } catch (error) {
-    if (error instanceof RejectedError) {
-      return respond({ error: "Invalid ID token" }, 401);
-    }
     console.error("Could not save session", error);
     return respond({ error: "Could not save session" }, 502);
   }
