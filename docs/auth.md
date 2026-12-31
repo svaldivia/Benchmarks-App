@@ -83,21 +83,3 @@ timestamp, `installed` or `logged-out`.
 
 The cookie is a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies),
 HttpOnly so page scripts can't read it. Nothing is stored on our server.
-
-## Setup
-
-`/api/session` needs `FIREBASE_SERVICE_ACCOUNT`: the full JSON of a service
-account key, from Firebase console → Project settings → Service accounts →
-Generate new private key. Without it the website works but sets no cookie.
-
-- Add it to the EAS `production` environment as **Sensitive**. EAS Hosting can't
-  read **Secret** variables.
-- Never commit it or give it an `EXPO_PUBLIC_` prefix.
-- Redeploy after changing it.
-
-With the [local emulators](../data/firebase/README.md#local-emulators) any RSA
-key works. This adds one to `.env.local`:
-
-```bash
-node -e 'const {privateKey}=crypto.generateKeyPairSync("rsa",{modulusLength:2048,privateKeyEncoding:{type:"pkcs8",format:"pem"},publicKeyEncoding:{type:"spki",format:"pem"}});console.log("FIREBASE_SERVICE_ACCOUNT="+JSON.stringify({project_id:"fit-benchmark-app",client_email:"dev@example.com",private_key:privateKey}))' >> .env.local
-```

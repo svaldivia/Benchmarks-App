@@ -78,7 +78,7 @@ Each document is automatically assigned a unique ID by Firestore.
 
 Firebase Auth holds the login on every platform. On the website, a server-set
 cookie backs it up so that people stay logged in when they install the site.
-See [docs/auth.md](../../docs/auth.md) for the flow, session lengths and setup.
+See [docs/auth.md](../../docs/auth.md) for the flow and session lengths.
 
 ## Local emulators
 
