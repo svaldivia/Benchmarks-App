@@ -14,9 +14,8 @@ import {
 } from "@/server/session";
 
 /**
- * The website's login cookie. See "Staying logged in on the website" in
- * data/firebase/README.md for why it exists; data/firebase/session.ts is the
- * only caller.
+ * The website's login cookie, called only by data/firebase/session.ts. See
+ * docs/auth.md.
  */
 
 const respond = (body: object, status = 200, setCookie?: string) =>
@@ -63,8 +62,7 @@ export async function POST(request: Request) {
       return respond({ error: "FIREBASE_SERVICE_ACCOUNT is not set" }, 503);
     }
     const { localId } = await lookUpUser(body.idToken);
-    // The browser's word is enough: whoever holds a valid ID token is already
-    // logged in, and this only decides how long this device remembers it.
+    // Safe to trust the browser here: it only sets how long the login lasts.
     const lifetime =
       body.installed === true
         ? INSTALLED_SESSION_SECONDS

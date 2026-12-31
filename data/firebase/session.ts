@@ -5,17 +5,21 @@ import { SESSION_IDLE_SECONDS } from '@/constants/session';
 import { auth } from './firebaseConfig';
 
 /**
- * Browser half of the website's login cookie (app/api/session+api.ts).
- *
- * Firebase keeps its login in IndexedDB. When the site is added to an iPhone's
- * home screen the app starts with empty storage, except for a copy of Safari's
- * cookies, so the cookie is what carries the login across.
+ * Browser half of the website's login cookie, which keeps people logged in
+ * when they install the site. See docs/auth.md.
  */
 
 const ENDPOINT = '/api/session';
-const LAST_ACTIVE_KEY = 'session:last-active';
-const LOGGED_OUT_KEY = 'session:logged-out';
-const INSTALLED_KEY = 'session:installed';
+/**
+ * What this browser knows about the login, as one localStorage value:
+ *   (missing)     never logged in here, though a copied cookie may exist
+ *   a timestamp   logged in from a browser tab, last active then
+ *   "installed"   logged in from the installed app, so never idle
+ *   "logged-out"  logged out here, so a leftover cookie must not be used
+ */
+const STATE_KEY = 'session';
+const INSTALLED = 'installed';
+const LOGGED_OUT = 'logged-out';
 /** How often to push the cookie's expiry back while the site is in use. */
 const RENEW_INTERVAL_MS = 60 * 60_000;
 /** The app shows nothing until the session is restored, so don't wait long. */
@@ -35,18 +39,21 @@ function isRunningInstalled() {
 }
 
 /**
- * Whether this login belongs to the installed app and so never goes idle.
- * Outside iOS the app shares its storage with the browser, so a tab has to
- * honour the app's login too: signing out there would sign out both.
+ * Notes that the site is in use, and returns whether the login belongs to the
+ * installed app. Outside iOS the app shares its storage with the browser, so a
+ * tab keeps the app's state: going idle there would log out both.
  */
-function isInstalled() {
-  return isRunningInstalled() || localStorage.getItem(INSTALLED_KEY) !== null;
+function recordActivity(): boolean {
+  const installed =
+    isRunningInstalled() || localStorage.getItem(STATE_KEY) === INSTALLED;
+  localStorage.setItem(STATE_KEY, installed ? INSTALLED : String(Date.now()));
+  return installed;
 }
 
 function isIdle() {
-  if (isInstalled()) return false;
-  // No timestamp means a login from before this check existed: let it stay.
-  const lastActive = Number(localStorage.getItem(LAST_ACTIVE_KEY) ?? Date.now());
+  if (isRunningInstalled()) return false;
+  // Anything but a timestamp gives NaN, which is never past the limit.
+  const lastActive = parseInt(localStorage.getItem(STATE_KEY) ?? '', 10);
   return Date.now() - lastActive > SESSION_IDLE_SECONDS * 1000;
 }
 
@@ -66,7 +73,7 @@ export async function restoreSession(): Promise<void> {
       return;
     }
 
-    if (localStorage.getItem(LOGGED_OUT_KEY)) {
+    if (localStorage.getItem(STATE_KEY) === LOGGED_OUT) {
       // They logged out here, possibly offline, so the cookie may have
       // survived. Remove it instead of logging them back in.
       await endSession();
@@ -86,10 +93,7 @@ export async function restoreSession(): Promise<void> {
 
 /** Records activity and starts a new idle period on the cookie. */
 export function saveSession(user: User): Promise<void> {
-  localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
-  localStorage.removeItem(LOGGED_OUT_KEY);
-  const installed = isInstalled();
-  if (installed) localStorage.setItem(INSTALLED_KEY, '1');
+  const installed = recordActivity();
   lastRenewedAt = Date.now();
 
   pendingSave = (async () => {
@@ -109,9 +113,7 @@ export function saveSession(user: User): Promise<void> {
 }
 
 export async function endSession(): Promise<void> {
-  localStorage.setItem(LOGGED_OUT_KEY, '1');
-  localStorage.removeItem(LAST_ACTIVE_KEY);
-  localStorage.removeItem(INSTALLED_KEY);
+  localStorage.setItem(STATE_KEY, LOGGED_OUT);
   // A save still in flight would put the cookie back after it is deleted.
   await pendingSave;
   try {
@@ -139,7 +141,7 @@ export function watchSessionActivity(): () => void {
     } else if (Date.now() - lastRenewedAt > RENEW_INTERVAL_MS) {
       saveSession(user);
     } else {
-      localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+      recordActivity();
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange);

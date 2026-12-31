@@ -4,8 +4,8 @@ import { importPKCS8, jwtVerify, SignJWT } from "jose";
  * Server half of the website's login cookie. Imported only by
  * app/api/session+api.ts; nothing here may reach the client bundle.
  *
- * Uses `jose` and Firebase's REST API rather than firebase-admin because EAS
- * Hosting runs API routes in V8 isolates, not full Node.
+ * Signs its own cookie with `jose` rather than using firebase-admin, whose
+ * session cookies last 2 weeks at most: too short for the installed app.
  */
 
 const API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
@@ -98,9 +98,10 @@ export async function redeemCookieToken(
     requiredClaims: ["sub", "iat", "exp"],
   }).catch(() => null);
   if (!verified) return null;
-  const { sub, iat } = verified.payload;
+  const userId = verified.payload.sub!;
+  const cookieIssuedAt = verified.payload.iat!;
 
-  const customToken = await new SignJWT({ uid: sub })
+  const customToken = await new SignJWT({ uid: userId })
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
     .setIssuer(account.client_email)
     .setSubject(account.client_email)
@@ -110,14 +111,14 @@ export async function redeemCookieToken(
     .sign(await importPKCS8(account.private_key, "RS256"));
 
   try {
-    // Use the token here first: the cookie knows nothing about what happened
-    // to the account after it was issued, and Firebase does.
+    // Sign in to Firebase with it here first, to learn whether the account was
+    // disabled or had its password changed after the cookie was issued.
     const { idToken } = await identityToolkit<{ idToken: string }>(
       "signInWithCustomToken",
       { token: customToken, returnSecureToken: true },
     );
     const { validSince } = await lookUpUser(idToken);
-    if (Number(validSince ?? 0) > iat!) return null;
+    if (Number(validSince ?? 0) > cookieIssuedAt) return null;
   } catch (error) {
     if (error instanceof RejectedError) {
       console.error("Login cookie rejected", error);
