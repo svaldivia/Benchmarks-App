@@ -5,7 +5,7 @@ import { importPKCS8, jwtVerify, SignJWT } from "jose";
  * app/api/session+api.ts; nothing here may reach the client bundle.
  *
  * Signs its own cookie with `jose` rather than using firebase-admin, whose
- * session cookies last 2 weeks at most: too short for the installed app.
+ * session cookies last 2 weeks at most.
  */
 
 const API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY;

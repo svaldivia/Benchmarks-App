@@ -1,8 +1,8 @@
 import { signInWithCustomToken, signOut, User } from 'firebase/auth';
 
-import { SESSION_IDLE_SECONDS } from '@/constants/session';
+import { SESSION_IDLE_SECONDS } from './constants';
 
-import { auth } from './firebaseConfig';
+import { auth } from '@/data/firebase/firebaseConfig';
 
 /**
  * Browser half of the website's login cookie, which keeps people logged in

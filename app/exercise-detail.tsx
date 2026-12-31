@@ -2,7 +2,7 @@ import { ExternalLink } from "@/components/ExternalLink";
 import { QueryBoundary } from "@/components/QueryBoundary";
 import { ThemedText } from "@/components/ThemedText";
 import { Badge, Card, StatTile } from "@/components/ds";
-import { useUserId } from "@/contexts/AuthContext";
+import { useUserId } from "@/auth/AuthContext";
 import { EntryWithId } from "@/data/firebase/entries";
 import { timestampToDate } from "@/data/firebase/helpers";
 import {

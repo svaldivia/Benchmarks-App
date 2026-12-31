@@ -1,5 +1,5 @@
 import { QueryBoundary } from "@/components/QueryBoundary";
-import { useUserId } from "@/contexts/AuthContext";
+import { useUserId } from "@/auth/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
 import { Badge, Card, StatTile } from "@/components/ds";
 import { timestampToDate } from "@/data/firebase/helpers";

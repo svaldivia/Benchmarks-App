@@ -1,6 +1,6 @@
 import { QueryBoundary } from "@/components/QueryBoundary";
 import { SearchBar } from "@/components/SearchBar";
-import { useUserId } from "@/contexts/AuthContext";
+import { useUserId } from "@/auth/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
 import { Badge, Button, Card, IconButton } from "@/components/ds";
 import { IconSymbol } from "@/components/ui/IconSymbol";

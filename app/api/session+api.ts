@@ -1,7 +1,7 @@
 import {
   INSTALLED_SESSION_SECONDS,
   SESSION_IDLE_SECONDS,
-} from "@/constants/session";
+} from "@/auth/constants";
 import {
   clearCookieHeader,
   createCookieToken,
@@ -14,7 +14,7 @@ import {
 } from "@/server/session";
 
 /**
- * The website's login cookie, called only by data/firebase/session.ts. See
+ * The website's login cookie, called only by auth/session.ts. See
  * docs/auth.md.
  */
 

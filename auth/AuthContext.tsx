@@ -4,7 +4,7 @@ import {
   restoreSession,
   saveSession,
   watchSessionActivity,
-} from "@/data/firebase/session";
+} from "./session";
 import { onAuthStateChanged, User } from "firebase/auth";
 import React, {
   createContext,

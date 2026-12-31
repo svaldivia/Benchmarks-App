@@ -71,12 +71,21 @@ sequenceDiagram
 
 | File | Role |
 | --- | --- |
-| `contexts/AuthContext.tsx` | Restores the session at startup, then follows Firebase's login state |
-| `data/firebase/session.ts` | Browser side: restore, renew, end, inactivity check |
-| `data/firebase/session.native.ts` | Does nothing; the native apps need no cookie |
+| `auth/AuthContext.tsx` | Restores the session at startup, then follows Firebase's login state |
+| `auth/session.ts` | Browser side: restore, renew, end, inactivity check |
+| `auth/session.native.ts` | Does nothing; the native apps need no cookie |
 | `app/api/session+api.ts` | The endpoint: `GET` redeems the cookie, `POST` sets it, `DELETE` clears it |
 | `server/session.ts` | Signs and checks the cookie, and talks to Firebase |
-| `constants/session.ts` | Session lengths |
+| `auth/constants.ts` | Session lengths |
+
+What may import what:
+
+- `server/` holds the code that uses secrets. Only API routes (`app/**/*+api.ts`)
+  may import it, never screens, components or `auth/`.
+- `auth/` is app code, for screens and components. The exception is
+  `auth/constants.ts`, which the server uses too, so it must stay plain values
+  with no imports.
+- The browser and server otherwise only talk through `/api/session`.
 
 The browser tracks its side in one `localStorage` value, `session`: a last-active
 timestamp, `installed` or `logged-out`.
