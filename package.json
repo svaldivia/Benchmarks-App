@@ -8,7 +8,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint app auth components data server"
   },
   "dependencies": {
     "@expo-google-fonts/hanken-grotesk": "^0.4.3",
