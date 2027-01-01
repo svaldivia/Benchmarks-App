@@ -35,6 +35,9 @@ const MAPPING = {
   'magnifyingglass': 'search',
   'envelope.fill': 'email',
   'lock.fill': 'lock',
+  'exclamationmark.circle.fill': 'error',
+  'exclamationmark.triangle.fill': 'warning',
+  'info.circle.fill': 'info',
 } as IconMapping;
 
 /**

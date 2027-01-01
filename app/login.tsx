@@ -1,7 +1,8 @@
 import { ThemedText } from "@/components/ThemedText";
 // SegmentedControl unused while sign up is disabled.
-import { Button, Input, LogoLockup } from "@/components/ds";
+import { Button, Input, LogoLockup, toast } from "@/components/ds";
 import { IconSymbol } from "@/components/ui/IconSymbol";
+import { authErrorMessage } from "@/data/firebase/authErrors";
 import { auth } from "@/data/firebase/firebaseConfig";
 import { useAppColors } from "@/hooks/useAppColors";
 import { useRouter } from "expo-router";
@@ -10,13 +11,7 @@ import {
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import React, { useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -29,7 +24,14 @@ export default function LoginScreen() {
 
   const submit = async () => {
     if (!email || !password) {
-      Alert.alert("Error", "Please fill in all fields");
+      toast.warning(
+        "Missing details",
+        !email && !password
+          ? "Enter your email and password."
+          : !email
+            ? "Enter your email address."
+            : "Enter your password."
+      );
       return;
     }
     setIsLoading(true);
@@ -41,8 +43,12 @@ export default function LoginScreen() {
       }
       router.replace("/");
     } catch (error) {
-      console.error(isSignUpMode ? "Sign up failed" : "Login failed", error);
-      Alert.alert("Error", isSignUpMode ? "Sign up failed" : "Login failed");
+      const title = isSignUpMode ? "Sign up failed" : "Login failed";
+      console.error(title, error);
+      toast.error(
+        title,
+        authErrorMessage(error) ?? "Something went wrong. Please try again."
+      );
     } finally {
       setIsLoading(false);
     }

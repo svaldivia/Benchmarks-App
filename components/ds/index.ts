@@ -13,6 +13,7 @@ export { ProgressRing } from "./ProgressRing";
 export { SegmentedControl } from "./SegmentedControl";
 export { Sparkline } from "./Sparkline";
 export { StatTile } from "./StatTile";
+export { toast, ToastHost } from "./Toast";
 
 export type { AvatarProps, AvatarSize } from "./Avatar";
 export type { BadgeProps, BadgeTone } from "./Badge";
@@ -25,5 +26,6 @@ export type { ProgressRingProps } from "./ProgressRing";
 export type { SegmentedControlProps, SegmentOption } from "./SegmentedControl";
 export type { SparklineProps } from "./Sparkline";
 export type { StatTileProps } from "./StatTile";
+export type { ToastTone } from "./Toast";
 export { useDsPalette } from "./tokens";
 export type { DsColorName, DsPalette } from "./tokens";

@@ -1,7 +1,7 @@
 import { QueryBoundary } from "@/components/QueryBoundary";
 import { useUserId } from "@/auth/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
-import { Button, Input } from "@/components/ds";
+import { Button, Input, toast } from "@/components/ds";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Palette } from "@/constants/Colors";
 import { addEntry } from "@/data/firebase/entries";
@@ -156,6 +156,12 @@ function NewEntryScreenContent() {
     },
     onError: (error) => {
       console.error("Error saving entry:", error);
+      // The form is left as the user typed it, so the retry is just pressing
+      // Save again — don't clear anything here.
+      toast.error(
+        "Couldn’t save entry",
+        "Your entry wasn’t saved. Check your connection and try again."
+      );
     },
   });
 

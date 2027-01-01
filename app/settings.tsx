@@ -1,13 +1,14 @@
 import { ThemedText } from "@/components/ThemedText";
-import { Avatar, Button, Card, IconButton } from "@/components/ds";
+import { Avatar, Button, Card, IconButton, toast } from "@/components/ds";
 import { IconSymbol } from "@/components/ui/IconSymbol";
+import { authErrorMessage } from "@/data/firebase/authErrors";
 import { auth } from "@/data/firebase/firebaseConfig";
 import { useAppColors } from "@/hooks/useAppColors";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { signOut } from "firebase/auth";
 import React, { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -35,7 +36,10 @@ export default function SettingsScreen() {
       queryClient.clear();
     } catch (error) {
       console.error("Logout failed", error);
-      Alert.alert("Error", "Logout failed");
+      toast.error(
+        "Logout failed",
+        authErrorMessage(error) ?? "You’re still signed in. Please try again."
+      );
       setIsSigningOut(false);
     }
   };
