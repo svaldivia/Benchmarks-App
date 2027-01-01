@@ -23,7 +23,7 @@ import "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/ds";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { QUERY_STALE_TIME } from "@/data/firebase/queries";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import {

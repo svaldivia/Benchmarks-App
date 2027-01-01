@@ -74,6 +74,12 @@ const entryId = await addEntry({
 
 Each document is automatically assigned a unique ID by Firestore.
 
+## Login sessions
+
+Firebase Auth holds the login on every platform. On the website, a server-set
+cookie backs it up so that people stay logged in when they install the site.
+See [docs/auth.md](../../docs/auth.md) for the flow and session lengths.
+
 ## Local emulators
 
 To run the app against local test data instead of the live project:

@@ -1,5 +1,5 @@
 import { QueryBoundary } from "@/components/QueryBoundary";
-import { useUserId } from "@/contexts/AuthContext";
+import { useUserId } from "@/auth/AuthContext";
 import { ThemedText } from "@/components/ThemedText";
 import { Button, Input } from "@/components/ds";
 import { IconSymbol } from "@/components/ui/IconSymbol";

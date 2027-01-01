@@ -1,7 +1,7 @@
 import { QueryBoundary } from "@/components/QueryBoundary";
 import { ThemedText } from "@/components/ThemedText";
 import { Avatar, Badge, Card, StatTile } from "@/components/ds";
-import { useAuth, useUserId } from "@/contexts/AuthContext";
+import { useAuth, useUserId } from "@/auth/AuthContext";
 import { EntryWithId } from "@/data/firebase/entries";
 import { timestampToDate } from "@/data/firebase/helpers";
 import { formatValue, unitSuffix } from "@/data/units";

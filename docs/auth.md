@@ -1,0 +1,85 @@
+# How auth works
+
+Firebase Auth handles logging in, and Firestore's rules use that login to decide
+what a user can read and write. The native apps keep it in AsyncStorage. The
+website keeps it in the browser's IndexedDB, backed up by a cookie so that
+people stay logged in when they install the site: a newly installed iPhone app
+gets a copy of Safari's cookies but none of its other storage.
+
+## Opening the website
+
+```mermaid
+flowchart TD
+  open([Site opens]) --> stored{Firebase login<br/>in IndexedDB?}
+
+  stored -- yes --> installed{Installed app<br/>used here?}
+  installed -- yes --> in
+  installed -- no --> idle{Away more<br/>than 3 days?}
+  idle -- no --> in
+  idle -- yes --> clear[Clear login<br/>and cookie]
+
+  stored -- no --> out{Logged out<br/>here before?}
+  out -- yes --> clear
+  out -- no --> cookie{Server accepts<br/>the cookie?}
+  cookie -- yes --> token[Sign in with the<br/>token it returns]
+  cookie -- no --> login
+  token --> in
+
+  clear --> login[Login screen]
+  login -- password OK --> in([Logged in, cookie renewed])
+```
+
+If the server can't be reached, the cookie is kept and the login screen shows.
+
+## Installing it on an iPhone
+
+```mermaid
+sequenceDiagram
+  participant S as Safari
+  participant A as Installed app
+  participant V as /api/session
+  participant F as Firebase
+
+  S->>V: POST ID token
+  V->>F: Is this token valid?
+  V-->>S: Cookie (3 days)
+  Note over S,A: Add to Home Screen copies the cookie
+  A->>V: GET, sends the cookie
+  V->>F: Is the account still OK?
+  V-->>A: Custom token
+  A->>F: Sign in with the custom token
+  A->>V: POST ID token, installed
+  V-->>A: Cookie (14 days)
+```
+
+## How long a login lasts
+
+| Where | Ends after | Renewed |
+| --- | --- | --- |
+| Browser tab | 3 days without a visit | On login, on opening the site, and on returning to it (at most hourly) |
+| Installed website | No limit. Its cookie lasts 14 days, the most Firebase allows, but is only needed if the phone clears the app's storage | Same |
+| Native apps | No limit | – |
+
+- Logging out clears the login and cookie on that device.
+- Changing the password or disabling the account makes the server refuse
+  existing cookies.
+- Outside iOS, the installed app and the browser share storage. Once the app has
+  been used, tabs drop the 3-day limit too, until logout.
+- On iOS the copied cookie keeps Safari's 3 days until the app is first opened.
+
+## Where the code is
+
+| File | Role |
+| --- | --- |
+| `auth/AuthContext.tsx` | Restores the session at startup, then follows Firebase's login state |
+| `auth/session.ts` | Browser side: restore, renew, end, inactivity check |
+| `auth/session.native.ts` | Does nothing; the native apps need no cookie |
+| `app/api/session+api.ts` | The endpoint: `GET` redeems the cookie, `POST` sets it, `DELETE` clears it |
+| `server/session.ts` | Sets up `firebase-admin` and reads and writes the cookie header |
+| `auth/constants.ts` | Session lengths |
+
+The browser tracks its side in one `localStorage` value, `session`: a last-active
+timestamp, `installed` or `logged-out`.
+
+The cookie is a [Firebase session cookie](https://firebase.google.com/docs/auth/admin/manage-cookies),
+HttpOnly so page scripts can't read it. Nothing is stored on our server.
